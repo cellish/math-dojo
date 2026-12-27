@@ -1,10 +1,10 @@
 /* Problems and marking for each step. No DOM, no Math.random: the caller passes the random function,
  * so a test (or a daily drill later) can repeat the same problems from a seed. */
 (function (root, factory) {
-  const ns = factory(typeof module === 'object' && module.exports ? require('./algebra.js') : root.Algebra, typeof module === 'object' && module.exports ? require('./steps.js') : root.Steps);
+  const ns = factory(typeof module === 'object' && module.exports ? require('./algebra.js') : root.Algebra, typeof module === 'object' && module.exports ? require('./steps.js') : root.Steps, typeof module === 'object' && module.exports ? require('./steps-h1.js') : root.StepsH1);
   if (typeof module === 'object' && module.exports) module.exports = ns;
   else root.Drills = ns;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (A, S) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (A, S, H) {
   'use strict';
 
   function seeded(seed) {   // mulberry32
@@ -50,18 +50,20 @@
       make(rng) { return shuffle(rng, ['x', 'x', 'y', 'y']).map((k) => ({ c: nonzero(rng, 9), v: k })); } },
   ];
 
-  const PHASES = S.PHASES.map((ph) => (ph.id === 'like' ? { ...ph, steps: LIKE } : ph));
+  const PHASES = S.PHASES.map((ph) => ({ ...ph, course: 'j1', steps: ph.id === 'like' ? LIKE : ph.steps })).concat(H.PHASES);
+  const COURSES = [{ id: 'j1', title: '中1 文字式' }, { id: 'h1', title: '中3・高1 展開と平方根' }];
   const STEPS = PHASES.flatMap((ph) => ph.steps);
 
   // A problem from steps.js is usable when nothing vanished, its fractions are in lowest terms and three
   // different wrong answers are left. Slips that happen to equal the answer, or an earlier slip, are dropped.
   function usable(q) {
+    if (!q) return null;
     for (const f of [q.coprime, q.coprime2]) if (f && A.gcd(f[0], f[1]) !== 1) return null;
-    const right = A.parse(q.answer), kept = [];
+    const right = A.parse(q.answer), kept = [], polys = [];
     if (!right.size || (q.grid && (!q.grid.a || !q.grid.b))) return null;
     for (const s of q.slips) {
       const p = A.parse(s.t);
-      if (!A.equal(p, right) && !kept.some((k) => A.equal(A.parse(k.t), p))) kept.push(s);
+      if (!A.equal(p, right) && !polys.some((k) => A.equal(k, p))) { kept.push(s); polys.push(p); }
     }
     return kept.length < 3 ? null : { given: q.given, text: q.text, answer: q.answer, slips: kept, grid: q.grid, work: q.work };
   }
@@ -109,7 +111,13 @@
         return pick(rng, real.length && rng() < 0.75 ? real : fill.filter(ok)).c;
       };
       const a = wrong(g.as, g.near[0], g.a), b = wrong(g.bs, g.near[1], g.b);
-      return shuffle(rng, [p.answer, S.lin(a, g.b, g.v), S.lin(g.a, b, g.v), S.lin(a, b, g.v)]);
+      const right = A.parse(p.answer), grid = [g.text(a, g.b), g.text(g.a, b), g.text(a, b)];
+      // A wrong shape is crossed with the number it still shows, so that both shapes appear twice
+      if (g.alts.length && rng() < 0.4) {
+        const w = pick(rng, g.alts), [a2, b2] = w.vary === 'a' ? [a, g.b] : [g.a, b], list = [g.text(a2, b2), w.f(g.a, g.b), w.f(a2, b2)], all = [right, ...list.map(A.parse)];
+        if (all.every((x, i) => all.every((y, j) => i === j || !A.equal(x, y)))) return shuffle(rng, [p.answer, ...list]);
+      }
+      return shuffle(rng, [p.answer, ...grid]);
     }
     // Real slips first; near misses only fill up
     const real = shuffle(rng, p.slips.filter((s) => s.kind !== 'calc')), calc = shuffle(rng, p.slips.filter((s) => s.kind === 'calc'));
@@ -148,6 +156,7 @@
   }
 
   const ISSUE = {
+    root: '値は合っています。√ の中を、できるだけ小さい数にしましょう。',
     like: '値は合っています。まだまとめられる項があります。',
     one: '値は合っています。文字の前の 1 は書きません。',
     zero: '値は合っています。0 の項は書きません。',
@@ -161,8 +170,8 @@
       let s = p.slips.find((k) => A.equal(A.parse(k.t), got));
       if (p.grid && (!s || s.kind === 'calc')) {   // one coefficient may be a known slip while the other is off as well
         const at = (list, key) => { const c = got.get(key); return c && list.find((k) => { const r = typeof k.c === 'number' ? A.rat(k.c) : k.c; return r.n === c.n && r.d === c.d; }); };
-        const { v, a, b, as, bs } = p.grid;
-        s = at(as.filter((k) => k.c !== a), v) || at(bs.filter((k) => k.c !== b), '') || s;
+        const { keys, a, b, as, bs } = p.grid;
+        s = at(as.filter((k) => k.c !== a), keys[0]) || at(bs.filter((k) => k.c !== b), keys[1]) || s;
       }
       return s ? { kind: s.kind, message: s.m } : { kind: 'calc', message: '計算を見直しましょう。符号と係数を、1つずつ確かめます。' };
     }
@@ -193,5 +202,5 @@
 
   const rank = (right, total) => (right === total ? 'S' : right >= total * 0.8 ? 'A' : right >= total * 0.6 ? 'B' : 'C');
 
-  return { PHASES, STEPS, seeded, makeProblem, makeSet, explain, choices, check, rank };
+  return { COURSES, PHASES, STEPS, seeded, makeProblem, makeSet, explain, choices, check, rank };
 });

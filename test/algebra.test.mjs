@@ -46,8 +46,11 @@ for (const step of LIKE) {
 
 // Evaluate as plain JavaScript numbers, without the app's own parser
 function value(text, at) {
-  const js = text.replace(/×/g, '*').replace(/÷/g, '/').replace(/([a-z])\^(\d)/g, (_, v, e) => '(' + Array(Number(e)).fill(v).join('*') + ')')
-    .replace(/([\da-z)])(?=[a-z(])/g, '$1*').replace(/[a-z]/g, (v) => `(${at[v]})`);
+  const nums = { ...at }, caps = [];
+  // Each root becomes a capital letter standing for its value
+  const t = text.replace(/√(\d+)/g, (_, n) => { const L = String.fromCharCode(65 + caps.length); caps.push(L); nums[L] = Math.sqrt(Number(n)); return L; });
+  const js = t.replace(/×/g, '*').replace(/÷/g, '/').replace(/(\([^()]*\)|[A-Za-z]|\d+)\^2/g, '($1*$1)')
+    .replace(/([\dA-Za-z)])(?=[A-Za-z(])/g, '$1*').replace(/\(([^()]*)\)\*\(\1\)/g, '(($1)*($1))').replace(/[A-Za-z]/g, (v) => `(${nums[v]})`);
   return Function(`return (${js})`)();
 }
 for (const step of D.STEPS.filter((s) => !LIKE.includes(s))) {
@@ -61,15 +64,24 @@ for (const step of D.STEPS.filter((s) => !LIKE.includes(s))) {
       // (x÷5 typed as it is reads as x/5, which is the answer)
       if (!p.given && step.id !== 'write-div') assert.equal(D.check(p, p.text).status, 'unfinished', p.text);
       // every line of the worked answer is true as well
-      for (const w of p.work) if (w.from) assert.ok(Math.abs(value(w.from.replace(/(\(-?\d+\)|\d+)\^2/, '$1×$1'), at) - (w.to ? value(w.to, at) : value(p.answer, at))) < 1e-9, `${p.text}: ${w.from} = ${w.to || p.answer}`);
+      for (const w of p.work) if (w.from) assert.ok(Math.abs(value(w.from, at) - (w.to ? value(w.to, at) : value(p.answer, at))) < 1e-9, `${p.text}: ${w.from} = ${w.to || p.answer}`);
     }
   });
 }
 
 test('2つの係数が両方ちがっても、よくあるミスのほうの理由を出す', () => {
   const p = D.makeSet(D.STEPS.find((s) => s.id === 'paren-add'), 1, D.seeded(2))[0], g = p.grid;
-  const text = `${g.as[0].c}${g.v}${g.b + 7 < 0 ? '' : '+'}${g.b + 7}`;
+  const text = `${g.as[0].c}${g.keys[0]}${g.b + 7 < 0 ? '' : '+'}${g.b + 7}`;
   assert.equal(D.check(p, text).kind, 'sign', `${p.text} ${text}`);
+});
+
+test('平方根: 値の比較と、答えの形', () => {
+  for (const [a, b] of [['√72', '6√2'], ['√12+√27', '5√3'], ['√6×√10', '2√15'], ['6/√3', '2√3'], ['2/(√3-1)', '√3+1'], ['1/(√5-√2)', '(√5+√2)/3'], ['(√3+√2)^2', '5+2√6'], ['1/(√2+√3+√5)', '√2/4+√3/6-√30/12']]) assert.ok(eq(a, b), `${a} = ${b}`);
+  assert.ok(!eq('√2+√3', '√5'));
+  for (const s of ['6√2', '√3/3', '5+2√6', '√3+1', '(√5+√2)/3', '-√2']) assert.equal(A.expandedIssue(s), null, s);
+  const bad = { '√72': 'root', '√3+√3': 'like', '6√3/3': 'fraction', '(2√5+2√2)/6': 'fraction', '6/√3': 'form', '√2√3': 'form', '1√2': 'one' };
+  for (const [s, k] of Object.entries(bad)) assert.equal(A.expandedIssue(s), k, s);
+  for (const s of ['√', '√x', '1/(√4-2)', '1/(x+√2)']) assert.throws(() => A.parse(s), undefined, s);
 });
 
 test('÷ と分数の書き方', () => {

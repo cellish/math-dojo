@@ -10,7 +10,7 @@ window.Fall = (function () {
     wait: { sec: 9, wait: true, about: '問題が線で止まって、答えるまで待ちます。20問で1組、点の記録は残りません。' },
     slow: { sec: 14, about: '線に着く前に、下の4つから答えを選びます。20問で1組です。' },
     normal: { sec: 9, about: '線に着く前に、下の4つから答えを選びます。20問で1組です。' },
-    fast: { sec: 6, about: '線に着く前に、下の4つから答えを選びます。20問で1組です。' },
+    fast: { sec: 4.5, about: '線に着く前に、下の4つから答えを選びます。20問で1組です。' },
   };
   const GAP = 0.6;       // the next problem enters when the one before it has come this far
   const LOCK_MS = 250;   // a double tap must not answer the next problem too
@@ -36,7 +36,7 @@ window.Fall = (function () {
       b.node.classList.add('active');
       options = Drills.choices(b.p, Math.random);
       box.replaceChildren(...options.map((t, i) => {
-        const c = button('', () => answer(i), 'choice');
+        const c = button('', () => answer(i), 'choice' + (t.length > 16 ? ' longer' : t.length > 11 ? ' long' : ''));
         c.append(el('kbd', '', String(i + 1)), math(t));
         return c;
       }));

@@ -188,3 +188,17 @@ main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 20px 
 .confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 30; pointer-events: none; }
 .eq { margin: 0 .3em; }
 @media (max-width: 1080px) { .phases { column-gap: 28px; } .steps .question { font-size: 20px; } .steps button { padding: 6px 4px; column-gap: 10px; } }
+
+/* ---- roots: the bar over the number is the top border ---- */
+.root { white-space: nowrap; }
+.root .under { border-top: .055em solid currentColor; padding: 0 .06em 0 .02em; display: inline-block; line-height: 1; margin-left: -.02em; min-width: .3em; }
+.modes + .modes { margin-top: 10px; }
+.choice.long { font-size: 27px; } .choice.longer { font-size: 22px; }
+@media (max-width: 640px) { .choice.long { font-size: 20px; } .choice.longer { font-size: 15px; } }
+.choice.longer .op { margin: 0 .1em; }
+@media (min-width: 1080.02px) { .choice.longer { font-size: 21px; padding: 8px 4px; } }
+/* The bar meets the top of the √ sign, and stays clear of a fraction's own line */
+.root .under { padding-top: .13em; margin-left: -.05em; }
+.frac:has(.den .root) .den { padding-top: .2em; }
+.frac { white-space: nowrap; }
+.work dd { padding: 2px 0; }

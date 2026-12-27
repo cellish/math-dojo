@@ -10,13 +10,13 @@
   const store = DojoUI.createStore({
     key: DojoUI.keyName('algebra', 'progress', 1),
     // best: {stepId: {right, sec}} (writing); fall: {'stepId/speed': {right, score}}; slips: {kind: count}
-    defaults: { best: {}, fall: {}, slips: {}, prefs: { mode: 'fall', speed: 'slow', sound: 'on' } },
+    defaults: { best: {}, fall: {}, slips: {}, prefs: { mode: 'fall', speed: 'slow', sound: 'on', course: 'j1' } },
     normalize(d) {
       const best = {}, fall = {}, slips = {}, pf = isPlain(d.prefs) ? d.prefs : {};
       for (const [k, v] of Object.entries(isPlain(d.fall) ? d.fall : {})) {
         if (isPlain(v) && Number.isInteger(v.right) && v.right >= 0 && v.right <= FALL_COUNT && Number.isFinite(v.score)) fall[k] = { right: v.right, score: v.score };
       }
-      const prefs = { mode: pf.mode === 'write' ? 'write' : 'fall', speed: pf.speed in Fall.SPEEDS ? pf.speed : 'slow', sound: pf.sound === 'off' ? 'off' : 'on' };
+      const prefs = { mode: pf.mode === 'write' ? 'write' : 'fall', speed: pf.speed in Fall.SPEEDS ? pf.speed : 'slow', sound: pf.sound === 'off' ? 'off' : 'on', course: D.COURSES.some((c) => c.id === pf.course) ? pf.course : 'j1' };
       for (const [k, v] of Object.entries(isPlain(d.best) ? d.best : {})) {
         if (isPlain(v) && Number.isInteger(v.right) && v.right >= 0 && v.right <= COUNT && Number.isFinite(v.sec)) best[k] = { right: v.right, sec: v.sec };
       }
@@ -39,8 +39,8 @@
     clearTimeout(run && run.timer); run = null;
     if (game) game.stop();
     game = null;
-    const { mode, speed } = store.data.prefs, falling = mode === 'fall';
-    press('mode', mode); press('speed', speed);
+    const { mode, speed, course } = store.data.prefs, falling = mode === 'fall';
+    press('mode', mode); press('speed', speed); press('course', course);
     $('speed').hidden = !falling;
     $('lead').textContent = falling ? Fall.SPEEDS[speed].about : '答えを自分で入力します。10問で1組、時間の制限はありません。';
     const row = (step) => {
@@ -56,7 +56,7 @@
       li.append(b);
       return li;
     };
-    $('steps').replaceChildren(...D.PHASES.map((ph) => {
+    $('steps').replaceChildren(...D.PHASES.filter((ph) => ph.course === course).map((ph) => {
       const sec = el('section', 'phase'), ol = el('ol', 'steps');
       ol.append(...ph.steps.map(row));
       sec.append(el('h2', '', ph.title), ol);
@@ -66,7 +66,8 @@
   }
 
   function press(id, v) { $(id).querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))); }
-  for (const id of ['mode', 'speed']) $(id).addEventListener('click', (e) => {
+  $('course').append(...D.COURSES.map((c) => { const b = el('button', '', c.title); b.type = 'button'; b.dataset.v = c.id; return b; }));
+  for (const id of ['mode', 'speed', 'course']) $(id).addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (b) { store.data.prefs[id] = b.dataset.v; store.save(); home(); }
   });
@@ -184,7 +185,7 @@
       return b;
     };
     const put = (s) => key(s === '-' ? '−' : s, () => insert(s), 'math');
-    const letter = (s) => { const k = key(el('i', '', s), () => insert(s), 'math'); return k; };
+    const letter = (s) => { const k = key(s === '√' ? s : el('i', '', s), () => insert(s), 'math'); if (!s) k.style.visibility = 'hidden'; return k; };
     const sq = el('span'); sq.append('□', el('sup', '', '2'));
     const enter = key('答える', submit, 'enter'); enter.id = 'enter';
     $('pad').replaceChildren(
@@ -199,12 +200,13 @@
     if (!run || $('drill').hidden || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
     // Buttons reached with Tab, and the settings menu, keep their own keys.
     if (e.target.closest && e.target.closest('.top') || (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' '))) return;
-    const k = e.key.length === 1 ? Algebra.normalize(e.key) : e.key;
+    let k = e.key.length === 1 ? Algebra.normalize(e.key) : e.key;
+    if (k === 'r' && run.step.letters.includes('√')) k = '√';   // no √ on a keyboard; r for root
     if (k === 'Enter') { if (!e.repeat) submit(); }
     else if (k === 'Backspace') edit('back');
     else if (k === 'ArrowLeft') edit('left');
     else if (k === 'ArrowRight') edit('right');
-    else if (/^[0-9a-z+\-()^/]$/.test(k)) insert(k);
+    else if (/^[0-9a-z√+\-()^/]$/.test(k)) insert(k);
     else return;
     e.preventDefault();
   });
@@ -226,7 +228,8 @@
   function showResult({ step, right, total, line, missed, review }) {
     $('resultTitle').textContent = review ? '直しが終わりました' : `${step.title}: ランク ${D.rank(right, total)}`;
     $('resultLine').textContent = line + '。';
-    const following = D.STEPS[D.STEPS.indexOf(step) + 1];
+    const mine = D.PHASES.filter((ph) => ph.course === D.PHASES.find((x) => x.steps.includes(step)).course).flatMap((ph) => ph.steps);
+    const following = mine[mine.indexOf(step) + 1];
     const acts = [];
     if (missed.length) acts.push(btn(`間違えた${missed.length}問を直す`, () => play(step, missed.map((m) => m.p)), 'btn main'));
     acts.push(btn('もう一度(新しい問題)', () => play(step), missed.length ? 'btn' : 'btn main'));

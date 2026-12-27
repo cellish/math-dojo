@@ -6,35 +6,40 @@ window.Dom = (function () {
   // Things only shown by position (an exponent, a fraction) keep a hidden sign, so a screen reader and a copy still get it.
   const sign = (t) => el('span', 'vh', t);
   /* renderMath(box, text, caretAt): text as in algebra.js, plus × ÷ and =. caretAt: the caret's place, an index into text.
-   * 2/3 and x/5 are stacked: written on one line, 2/3x could be read as 2/(3x). */
+   * Fractions are stacked (written on one line, 2/3x could be read as 2/(3x)); brackets around a whole numerator or
+   * denominator are only needed on one line, so they become hidden signs. */
   function renderMath(box, text, caretAt = -1) {
     box.replaceChildren();
-    const caret = (to, i) => { if (i === caretAt) to.append(el('span', 'caret')); };
-    const letter = (to, ch) => to.append(/[a-z]/.test(ch) ? el('i', '', ch) : ch);
-    // Digits from i on, into `to`; the caret right after them belongs there too, since typing goes on there
-    const digits = (to, i) => { while (/\d/.test(text[i] || '')) { caret(to, i); to.append(text[i++]); } caret(to, i); return i; };
-    let i = 0, inside = false;   // inside: the caret at i was already drawn in an exponent or a denominator
-    while (i < text.length) {
-      const fr = /^(\d*[a-z]*)\/\d*/.exec(text.slice(i));
-      if (fr && fr[1]) {
-        const f = el('span', 'frac'), top = el('span', 'num'), bottom = el('span', 'den');
-        const start = i;
-        for (; i < start + fr[1].length; i++) { if (!(inside && i === start)) caret(top, i); letter(top, text[i]); }
-        caret(top, i);
-        f.append(top, sign('/'), bottom); box.append(f);
-        i = digits(bottom, i + 1); inside = true;
-        continue;
-      }
-      if (!inside) caret(box, i);
-      inside = false;
-      const ch = text[i];
-      if (ch === '^') { const sup = el('sup'); box.append(sign('^'), sup); i = digits(sup, i + 1); inside = true; continue; }
-      if ('+-×÷='.includes(ch)) box.append(el('span', i && !'(=,×÷'.includes(text[i - 1]) ? 'op' : '', ch === '-' ? '−' : ch));
-      else if (ch === ',') box.append('、');
-      else letter(box, ch);
-      i++;
+    let drawn = false;   // the innermost place draws the caret first: after an exponent, typing goes on in the exponent
+    const caret = (to, i) => { if (i === caretAt && !drawn) { drawn = true; to.append(el('span', 'caret')); } };
+    const digits = (to, i, end) => { while (i < end && /\d/.test(text[i])) { caret(to, i); to.append(text[i++]); } caret(to, i); return i; };
+    const FRAC = /^(\([^()]*\)|\d*√\d+|\d+[a-z]*|[a-z]+)\/(\([^()]*\)|√\d*|\d*)/;
+    function part(to, i, end) {   // one side of a fraction
+      if (text[i] !== '(') return run(to, i, end);
+      caret(to, i); to.append(sign('(')); run(to, i + 1, end - 1); to.append(sign(')')); caret(to, end);
     }
-    if (!inside) caret(box, i);
+    function run(to, i, end) {
+      const start = i;
+      while (i < end) {
+        const fr = FRAC.exec(text.slice(i, end));
+        if (fr) {
+          const f = el('span', 'frac'), top = el('span', 'num'), low = el('span', 'den'), slash = i + fr[1].length;
+          part(top, i, slash); i += fr[0].length; part(low, slash + 1, i);
+          f.append(top, sign('/'), low); to.append(f);
+          continue;
+        }
+        caret(to, i);
+        const ch = text[i];
+        if (ch === '^') { const sup = el('sup'); to.append(sign('^'), sup); i = digits(sup, i + 1, end); continue; }
+        if (ch === '√') { const r = el('span', 'root'), under = el('span', 'under'); r.append('√', under); to.append(r); i = digits(under, i + 1, end); continue; }
+        if ('+-×÷='.includes(ch)) to.append(el('span', i > start && !'(=,×÷'.includes(text[i - 1]) ? 'op' : '', ch === '-' ? '−' : ch));
+        else if (ch === ',') to.append('、');
+        else to.append(/[a-z]/.test(ch) ? el('i', '', ch) : ch);
+        i++;
+      }
+      caret(to, end);
+    }
+    run(box, 0, text.length);
   }
   const math = (text, tag = 'span') => { const e = el(tag, 'math'); renderMath(e, text); return e; };
 
@@ -65,7 +70,7 @@ window.Dom = (function () {
     const row = (name, text, cls) => { const dd = el('dd', cls || ''); dd.append(math(text)); dl.append(el('dt', '', name), dd); return dd; };
     for (const e of Drills.explain(p)) {
       if (e.say) dl.append(el('dt', '', e.name), el('dd', 'say', e.say));
-      else { const dd = row(e.name, e.from); if (e.to) dd.append(el('span', 'math eq', '='), math(e.to)); }
+      else { const dd = row(e.name, e.from); if (e.to && e.to !== e.from) dd.append(el('span', 'math eq', '='), math(e.to)); }
     }
     row('答え', p.answer, 'final');
     return dl;

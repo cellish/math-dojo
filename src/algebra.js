@@ -15,7 +15,16 @@
     return { n: s * n / g, d: s * d / g };
   }
 
-  // A polynomial is a Map: monomial key ('' for constants, 'x', 'x^2', 'xy^2') → non-zero rational.
+  // √n with the largest square taken out: 72 → {out: 6, in: 2}
+  function root(n) {
+    let out = 1;
+    for (let k = 2; k * k <= n; k++) while (n % (k * k) === 0) { n /= k * k; out *= k; }
+    return { out, in: n };
+  }
+
+  // A polynomial is a Map: monomial key → non-zero rational. A key is letters, then a square-free root:
+  // '' for constants, 'x', 'x^2', 'xy^2', '√3', 'x√3'.
+  const surdOf = (key) => Number((/√(\d+)/.exec(key) || [0, 1])[1]);
   const keyOf = (pows) => Object.keys(pows).filter((v) => pows[v]).sort().map((v) => v + (pows[v] > 1 ? '^' + pows[v] : '')).join('');
   function powsOf(key) {
     const p = {};
@@ -36,9 +45,25 @@
     for (const [k1, c1] of a) for (const [k2, c2] of b) {
       const p = powsOf(k1);
       for (const [v, e] of Object.entries(powsOf(k2))) p[v] = (p[v] || 0) + e;
-      addTo(r, keyOf(p), rat(c1.n * c2.n, c1.d * c2.d));
+      const s = root(surdOf(k1) * surdOf(k2));
+      addTo(r, keyOf(p) + (s.in > 1 ? '√' + s.in : ''), rat(c1.n * c2.n * s.out, c1.d * c2.d));
     }
     return r;
+  }
+  /* 1/p for a number p, which may have roots: 1/(√3-1) = (√3+1)/2. Each round multiplies by the conjugate for one
+   * prime under a root, which removes that prime, until the denominator is rational. */
+  function inverse(p) {
+    let top = new Map([['', rat(1)]]), low = p;
+    if (!p.size || [...p.keys()].some((k) => /[a-z]/.test(k))) throw new Error('cannot divide');
+    for (;;) {
+      const k = [...low.keys()].find((x) => x);
+      if (!k) break;
+      let q = 2; while (surdOf(k) % q) q++;
+      const conj = new Map([...low].map(([x, c]) => [x, surdOf(x) % q === 0 ? rat(-c.n, c.d) : c]));
+      top = mul(top, conj); low = mul(low, conj);
+    }
+    const d = low.get('');
+    return mul(top, new Map([['', rat(d.d, d.n)]]));
   }
   function equal(a, b) {
     if (a.size !== b.size) return false;
@@ -59,6 +84,7 @@
     function atom() {
       if (s[i] === '(') { i++; const p = expr(); if (s[i] !== ')') fail(); i++; return p; }
       if (/[a-z]/.test(s[i] || '')) return new Map([[s[i++], rat(1)]]);
+      if (s[i] === '√') { i++; const n = int(), r = root(n); return n ? new Map([[r.in > 1 ? '√' + r.in : '', rat(r.out)]]) : new Map(); }
       const n = int(); return n ? new Map([['', rat(n)]]) : new Map();
     }
     function factor() {
@@ -73,7 +99,7 @@
     function term() {
       let p = factor();
       while (i < s.length && !/[+\-)]/.test(s[i])) {
-        if (s[i] === '/') { i++; const q = factor(), d = q.get(''); if (q.size !== 1 || !d) fail(); p = mul(p, new Map([['', rat(d.d, d.n)]])); }
+        if (s[i] === '/') { i++; p = mul(p, inverse(factor())); }
         else { if (s[i] === '*') i++; p = mul(p, factor()); }
       }
       return p;
@@ -101,15 +127,23 @@
   }
 
   /* expandedIssue(text) → null when the text is a finished sum of terms, else why it is not:
-   * 'like' (like terms left), 'one' (1x), 'zero' (+0), 'fraction' (2/4), 'form' (anything else).
+   * 'root' (√12), 'like' (like terms left), 'one' (1x), 'zero' (+0), 'fraction' (2/4), 'form' (anything else).
    * The text must already be readable by parse(). */
   function expandedIssue(text) {
     const s = normalize(text);
     if (s === '0') return null;
+    // One fraction over a sum, as in (√5+√2)/3
+    const whole = /^-?\(([^()]+)\)\/(\d+)$/.exec(s);
+    if (whole) {
+      const inner = expandedIssue(whole[1]); if (inner) return inner;
+      const cs = [...parse(whole[1]).values()];
+      if (cs.length < 2) return 'form';
+      return Number(whole[2]) === 1 || cs.some((c) => c.d > 1) || cs.reduce((g, c) => gcd(g, c.n), Number(whole[2])) > 1 ? 'fraction' : null;
+    }
     if (!/^-?[^+\-]+([+\-][^+\-]+)*$/.test(s)) return 'form';
     const seen = new Set();
     for (const t of s.replace(/^-/, '').split(/[+\-]/)) {
-      const m = /^(\d+)?(?:\/(\d+))?((?:[a-z](?:\^\d+)?)*)(?:\/(\d+))?$/.exec(t);
+      const m = /^(\d+)?(?:\/(\d+))?((?:[a-z](?:\^\d+)?)*(?:√\d+)?)(?:\/(\d+))?$/.exec(t);
       // A denominator goes after the number (2/3x) or after the letters (2x/3)
       if (!m || (m[2] && (!m[1] || m[4])) || (m[4] && !m[3])) return 'form';
       const den = m[2] || m[4];
@@ -119,12 +153,14 @@
       if (m[1] && m[1][0] === '0') return 'form';
       if (den && (Number(den) === 1 || gcd(Number(m[1] || 1), Number(den)) > 1)) return 'fraction';
       if (m[1] === '1' && !m[2] && m[3]) return 'one';
-      const k = keyOf(powsOf(m[3]));
+      const under = surdOf(m[3]);
+      if (/√/.test(m[3]) && (under < 2 || root(under).out > 1)) return 'root';
+      const k = keyOf(powsOf(m[3])) + '√' + under;
       if (seen.has(k)) return 'like';
       seen.add(k);
     }
     return null;
   }
 
-  return { rat, gcd, parse, equal, add, mul, degree, format, normalize, expandedIssue };
+  return { rat, gcd, root, parse, equal, add, mul, degree, format, normalize, expandedIssue };
 });

@@ -28,14 +28,16 @@
   const nearText = (n) => [n + 1, n - 1, n + 2, n - 2].map((c) => ({ t: String(c), ...CALC }));
   const sign = (m) => ({ kind: 'sign', m }), partial = (m) => ({ kind: 'partial', m });
 
-  /* An answer ax+b. as, bs: wrong coefficients with reasons (the likely slips; near misses are added). */
-  function pair(v, a, b, as, bs) {
-    const A1 = as.concat(near(a)), B1 = bs.concat(near(b));
+  /* An answer with two numbers to get right, by default ax+b. as, bs: wrong values with reasons (the likely slips; near
+   * misses are added). keys: the terms a and b belong to; text(a, b): the answer written out.
+   * alts: answers of a wrong shape, {f(a, b), vary, kind, m}; vary names the number ('a' or 'b') that f still shows. */
+  function pair(v, a, b, as, bs, { keys = [v, ''], text = (p, q) => lin(p, q, v), alts = [] } = {}) {
     const slips = [];
-    for (const x of A1) slips.push({ t: lin(x.c, b, v), kind: x.kind, m: x.m });
-    for (const y of B1) slips.push({ t: lin(a, y.c, v), kind: y.kind, m: y.m });
-    for (const x of as) for (const y of bs) slips.push({ t: lin(x.c, y.c, v), kind: y.kind, m: y.m });
-    return { answer: lin(a, b, v), slips, grid: { v, a, b, as, bs, near: [near(a), near(b)] } };
+    for (const x of as.concat(near(a))) slips.push({ t: text(x.c, b), kind: x.kind, m: x.m });
+    for (const y of bs.concat(near(b))) slips.push({ t: text(a, y.c), kind: y.kind, m: y.m });
+    for (const x of as) for (const y of bs) slips.push({ t: text(x.c, y.c), kind: y.kind, m: y.m });
+    for (const w of alts) slips.push({ t: w.f(a, b), kind: w.kind, m: w.m });
+    return { answer: text(a, b), slips, grid: { keys, text, alts, a, b, as, bs, near: [near(a), near(b)] } };
   }
   const work = (name, from, to) => ({ name, from, to });
   const rule = (say) => ({ name: '決まり', say });
@@ -171,5 +173,5 @@
         } },
     ] },
   ];
-  return { PHASES, lin };
+  return { PHASES, int, pick, some, par, plus, write, over, pair, work, rule, sign, partial, CALC };
 });
