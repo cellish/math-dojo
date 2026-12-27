@@ -66,6 +66,14 @@ test('単項式でわる・2つの数の答え', () => {
   assert.equal(D.check(p, `(${p.answer})`).status, 'correct');
 });
 
+test('2次方程式の解: 順番は問わず、片方だけや途中の形は正解にしない', () => {
+  const same = (a, b) => A.equal(A.parseRoots(a), A.parseRoots(b));
+  assert.ok(same('2,-3', '-3、2') && same('2±√3', '2-√3,2+√3') && same('±3', '3,-3') && same('0,4', '4,0') && same('3,3', '3') && !same('2,-3', '-2,3') && !same('2', '2,-3'));
+  const p = { judge: 'roots', unknown: 'x', text: 'x^2-4x+1=0', answer: '2±√3', slips: [] }, st = (t, q = p) => D.check(q, t).status;
+  assert.equal(st('(4±√12)/2'), 'unfinished'); assert.equal(st('(4±2√3)/2'), 'unfinished'); assert.equal(st('2+√3'), 'wrong'); assert.equal(D.check(p, '2+√3').kind, 'half');
+  assert.equal(st('x'), 'unreadable'); assert.equal(st('2±'), 'unreadable'); assert.equal(st('(1±3)/2', { ...p, answer: '2,-1' }), 'unfinished');
+});
+
 test('÷ と分数の書き方', () => {
   assert.ok(eq('x÷(-5)', '-x/5'));
   assert.ok(eq('3×x÷5', '3/5x'));

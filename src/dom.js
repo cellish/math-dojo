@@ -44,7 +44,7 @@ window.Dom = (function () {
         const ch = text[i];
         if (ch === '^') { const sup = el('sup'); to.append(sign('^'), sup); i = digits(sup, i + 1, end); continue; }
         if (ch === '√') { const r = el('span', 'root'), under = el('span', 'under'); r.append('√', under); to.append(r); i = digits(under, i + 1, end); continue; }
-        if ('+-×÷=:'.includes(ch)) to.append(el('span', i > start && !'(=,×÷:'.includes(text[i - 1]) ? 'op' : '', ch === '-' ? '−' : ch));
+        if ('+-±×÷=:'.includes(ch)) to.append(el('span', i > start && !'(=,×÷:'.includes(text[i - 1]) ? 'op' : '', ch === '-' ? '−' : ch));
         else if (ch === ',') to.append('、');
         else to.append(/[a-z]/.test(ch) ? el('i', '', ch) : ch);
         i++;

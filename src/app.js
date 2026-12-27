@@ -203,13 +203,13 @@
     const power = (n) => { const b = el('span'); b.append('□', el('sup', '', n)); return b; };
     const letter = (s) => {
       if (s === '^') return key(power('n'), () => insert('^'), 'math', '累乗');
-      const k = key('√×,'.includes(s) ? s : el('i', '', s), () => insert(s), 'math'); if (!s) k.style.visibility = 'hidden'; return k; };
+      const k = key('√×,±'.includes(s) ? s : el('i', '', s), () => insert(s), 'math'); if (!s) k.style.visibility = 'hidden'; return k; };
     const enter = key('答える', submit, 'enter'); enter.id = 'enter';
     $('pad').replaceChildren(
       put('7'), put('8'), put('9'), letter(L[0]), letter(L[1]),
       put('4'), put('5'), put('6'), put('+'), put('-'),
       put('1'), put('2'), put('3'), put('('), put(')'),
-      put('0'), key(power('2'), () => insert('^2'), 'math', '2乗'), key('←', () => edit('left'), 'fn sym', 'カーソルを左へ'), key('→', () => edit('right'), 'fn sym', 'カーソルを右へ'), key('⌫', () => edit('back'), 'fn sym', '1文字消す'),
+      put('0'), L[2] ? letter(L[2]) : key(power('2'), () => insert('^2'), 'math', '2乗'), key('←', () => edit('left'), 'fn sym', 'カーソルを左へ'), key('→', () => edit('right'), 'fn sym', 'カーソルを右へ'), key('⌫', () => edit('back'), 'fn sym', '1文字消す'),
       key('全部消す', () => edit('clear'), 'fn small'), key('/', () => insert('/'), 'math', '分数の線'), enter);
   }
 
@@ -219,12 +219,13 @@
     if (e.target.closest && e.target.closest('.top') || (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' '))) return;
     let k = e.key.length === 1 ? Algebra.normalize(e.key) : e.key;
     if (k === '*') k = run.step.letters.includes('×') ? '×' : '';
+    if (k === 'p' && run.step.letters.includes('±')) k = '±';   // p for plus-minus
     if (k === 'r' && run.step.letters.includes('√')) k = '√';   // no √ on a keyboard; r for root
     if (k === 'Enter') { if (!e.repeat) submit(); }
     else if (k === 'Backspace') edit('back');
     else if (k === 'ArrowLeft') edit('left');
     else if (k === 'ArrowRight') edit('right');
-    else if (/^[0-9a-z√×,+\-()^/]$/.test(k)) insert(k);
+    else if (/^[0-9a-z√×,±+\-()^/]$/.test(k)) insert(k);
     else return;
     e.preventDefault();
   });
@@ -266,7 +267,6 @@
     show('result');
     $('resultTitle').focus({ preventScroll: true });
     $('cheer').hidden = right !== total;
-    if (right !== total) Effects.finish(right / total);
     if (right === total) {
       const said = el('span', 'cheer-from');
       said.append(...cheerNodes(Effects.perfect(!review)));

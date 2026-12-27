@@ -275,8 +275,8 @@ window.Effects = (function () {
   }
   // F, G and C, wide and in the same key as the chords before them
   const F = [-19, -7, -3, 0, 5], G = [-17, -5, -1, 2, 7], C = [-24, -12, -5, 0, 4, 7, 12];
-  /* share: the part that was right. 1: the whole fanfare with applause; from 0.6 (rank B): a short one; below: a quiet close. */
-  function finish(share) {
+  // The fanfare with applause, only for a set without a miss: any other set ends in silence
+  function fanfare() {
     if (!audio()) return;
     if (!noises || noises.of !== ctx) makeNoises();
     damp();
@@ -292,20 +292,12 @@ window.Effects = (function () {
     const brass = (notes, at, dur, vol = 0.075) => notes.forEach((n) => { voice(n, at, dur, vol, 'sawtooth', soft); voice(n + 0.06, at, dur, vol * 0.6, 'sawtooth', soft); });   // two, a little apart: a section, not one player
     const bells = (notes, at, gap, vol) => notes.forEach((n, i) => { voice(n, at + i * gap, 1.6, vol, 'sine', out); voice(n + 12, at + i * gap, 0.7, vol * 0.4, 'sine', out); });
     const drum = (at, vol) => { voice(-29, at, 0.45, vol, 'sine', out); voice(-22, at, 0.2, vol * 0.5, 'triangle', out); };
-    if (share === 1) {
-      for (let i = 0; i < 8; i++) drum(i * 0.055, 0.06 + i * 0.03);                        // a roll that grows
-      for (const at of [0, 0.15, 0.3]) brass([-5, -1, 2], at, 0.15);                       // ta-ta-ta
-      brass(C.slice(1, 6), 0.45, 0.42); drum(0.45, 0.4); noise('crash', 0.45, 0.3);         // taa
-      brass(F, 0.85, 0.24); brass(G, 1.07, 0.26); drum(0.85, 0.25); drum(1.07, 0.3); drum(1.2, 0.3);
-      brass(C, 1.35, 2.6, 0.085); drum(1.35, 0.5); noise('crash', 1.35, 0.55); noise('claps', 1.4, 0.8);
-      bells([0, 4, 7, 12, 16, 19, 24], 1.4, 0.08, 0.1);
-    } else if (share >= 0.6) {
-      brass(F, 0, 0.24); brass(G, 0.22, 0.26); drum(0, 0.25); drum(0.22, 0.3);
-      brass(C.slice(1), 0.5, 1.6); drum(0.5, 0.4); noise('crash', 0.5, 0.35);
-      bells([0, 4, 7, 12], 0.55, 0.09, 0.09);
-    } else {
-      bells([-7, -3, 0, 5], 0, 0.05, 0.035); bells([-12, -5, 0, 4], 0.6, 0.06, 0.045);
-    }
+    for (let i = 0; i < 8; i++) drum(i * 0.055, 0.06 + i * 0.03);                        // a roll that grows
+    for (const at of [0, 0.15, 0.3]) brass([-5, -1, 2], at, 0.15);                       // ta-ta-ta
+    brass(C.slice(1, 6), 0.45, 0.42); drum(0.45, 0.4); noise('crash', 0.45, 0.3);         // taa
+    brass(F, 0.85, 0.24); brass(G, 1.07, 0.26); drum(0.85, 0.25); drum(1.07, 0.3); drum(1.2, 0.3);
+    brass(C, 1.35, 2.6, 0.085); drum(1.35, 0.5); noise('crash', 1.35, 0.55); noise('claps', 1.4, 0.8);
+    bells([0, 4, 7, 12, 16, 19, 24], 1.4, 0.08, 0.1);
   }
   let shout = 0;   // the timer of the voice, so that it does not come in after the next set has begun
   /* rankS: shout about the rank first. The letter is spelled out in kana, or some voices read it in English.
@@ -316,8 +308,8 @@ window.Effects = (function () {
     clearTimeout(shout);
     shout = setTimeout(() => say((rankS ? 'やったー! エスだ! エス、エス、エスー! ' : '') + cheer.text), 1650);   // over the last, long chord of the fanfare; style.css (.sss) follows it
     for (const k of [0.2, 0.5, 0.8]) burst(innerWidth * k, innerHeight * 0.45, 70, 950);
-    finish(1);
+    fanfare();
     return cheer;
   }
-  return { CHEERS, STARTS, TEASES, LATE, correct, wrong, finish, perfect, begin, audio, output: () => bus, setSound(on) { soundOn = on; }, count: () => bits.length };
+  return { CHEERS, STARTS, TEASES, LATE, correct, wrong, perfect, begin, audio, output: () => bus, setSound(on) { soundOn = on; }, count: () => bits.length };
 })();

@@ -1,10 +1,10 @@
 /* Problems and marking for each step. No DOM, no Math.random: the caller passes the random function,
  * so a test (or a daily drill later) can repeat the same problems from a seed. */
 (function (root, factory) {
-  const ns = factory(typeof module === 'object' && module.exports ? require('./algebra.js') : root.Algebra, typeof module === 'object' && module.exports ? require('./steps.js') : root.Steps, typeof module === 'object' && module.exports ? require('./steps-h1.js') : root.StepsH1, typeof module === 'object' && module.exports ? require('./steps-factor.js') : root.StepsFactor, typeof module === 'object' && module.exports ? require('./steps-num.js') : root.StepsNum, typeof module === 'object' && module.exports ? require('./steps-j2.js') : root.StepsJ2);
+  const ns = factory(typeof module === 'object' && module.exports ? require('./algebra.js') : root.Algebra, typeof module === 'object' && module.exports ? require('./steps.js') : root.Steps, typeof module === 'object' && module.exports ? require('./steps-h1.js') : root.StepsH1, typeof module === 'object' && module.exports ? require('./steps-factor.js') : root.StepsFactor, typeof module === 'object' && module.exports ? require('./steps-num.js') : root.StepsNum, typeof module === 'object' && module.exports ? require('./steps-j2.js') : root.StepsJ2, typeof module === 'object' && module.exports ? require('./steps-quad.js') : root.StepsQuad);
   if (typeof module === 'object' && module.exports) module.exports = ns;
   else root.Drills = ns;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (A, S, H, F, N, J) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (A, S, H, F, N, J, Q) {
   'use strict';
 
   function seeded(seed) {   // mulberry32
@@ -55,13 +55,13 @@
   const PHASES = [
     ...inCourse('j1', N.NUM, ...S.PHASES.map((ph) => (ph.id === 'like' ? { ...ph, steps: LIKE.filter((s) => s !== later) } : ph)), N.EQ),
     ...inCourse('j2', { ...J.EXPR, steps: [later, ...J.EXPR.steps] }, J.SYS, J.FN),
-    H.PHASES[0], F.PHASE, ...H.PHASES.slice(1),
+    H.PHASES[0], F.PHASE, ...H.PHASES.slice(1), ...inCourse('h1', Q.PHASE),
   ];
   const COURSES = [{ id: 'j1', title: '中1' }, { id: 'j2', title: '中2' }, { id: 'h1', title: '中3・高1' }];
   const STEPS = PHASES.flatMap((ph) => ph.steps);
 
   // An answer to p as something that A.equal() can compare
-  const read = (p, text) => (p.judge === 'pair' ? A.parsePair(text) : A.parse(text));
+  const read = (p, text) => (p.judge === 'pair' ? A.parsePair(text) : p.judge === 'roots' ? A.parseRoots(text) : A.parse(text));
 
   // A problem from steps.js is usable when nothing vanished, its fractions are in lowest terms and three
   // different wrong answers are left. Slips that happen to equal the answer, or an earlier slip, are dropped.
@@ -79,8 +79,9 @@
   }
 
   /* judge: how the form of an answer is judged. 'factor' and 'prime' want a finished product; 'solve' wants the value of the
-   * unknown, 'pair' the values of x and y, 'line' what the unknown equals; without one, a finished sum. */
+   * unknown, 'pair' the values of x and y, 'roots' all the solutions, 'line' what the unknown equals; without one, a finished sum. */
   const issueOf = (p, text) => (p.judge === 'factor' ? A.factoredIssue(text) : p.judge === 'prime' ? A.primeIssue(text)
+    : p.judge === 'roots' ? A.splitRoots(text).map((t) => A.expandedIssue(t.replace(/^\+/, ''))).find(Boolean) || null
     : p.judge === 'pair' ? A.normalize(text).replace(/^\((.*,.*)\)$/, '$1').split(',').map(A.expandedIssue).find(Boolean) || null : A.expandedIssue(text));
 
   // Products: keep the sets whose three choices are really wrong and all different. Equal values are allowed only
@@ -216,7 +217,8 @@
         const { keys, a, b, as, bs } = p.grid;
         s = at(as.filter((k) => k.c !== a), keys[0]) || at(bs.filter((k) => k.c !== b), keys[1]) || s;
       }
-      if (!s && p.judge === 'solve') return { kind: 'calc', message: '答えをもとの式の x に代入して、左右が等しくなるか確かめましょう。' };
+      if (p.judge === 'roots' && (!s || s.kind === 'calc') && A.degree(got) === 1 && A.splitRoots(p.answer).some((t) => A.equal(A.parseRoots(t), got))) return { kind: 'half', message: 'それも解ですが、解はもう1つあります。' };
+      if (!s && ['solve', 'roots'].includes(p.judge)) return { kind: 'calc', message: '答えをもとの式の x に代入して、左右が等しくなるか確かめましょう。' };
       return s ? { kind: s.kind, message: s.m } : { kind: 'calc', message: p.judge === 'factor' ? '展開して、もとの式にもどるか確かめましょう。' : '計算を見直しましょう。符号と係数を、1つずつ確かめます。' };
     }
     const right = A.parse(p.answer);
@@ -238,7 +240,7 @@
    * Only 'wrong' counts as a miss: the other two are about writing, not about the calculation. */
   function check(p, text) {
     let got;
-    try { got = read(p, text); } catch (e) { if (p.judge === 'pair') return { status: 'unreadable', message: 'x の値、y の値の順に、「2,-3」のように , で区切って書きます。' }; return { status: 'unreadable', message: '式として読めません。記号の続きや、書きかけの所がないか見てください。' }; }
+    try { got = read(p, text); } catch (e) { if (p.judge === 'pair') return { status: 'unreadable', message: 'x の値、y の値の順に、「2,-3」のように , で区切って書きます。' }; if (p.judge === 'roots') return { status: 'unreadable', message: '解を「2,-3」や「2±√3」のように、数だけで書きます。' }; return { status: 'unreadable', message: '式として読めません。記号の続きや、書きかけの所がないか見てください。' }; }
     if (p.judge === 'solve' && A.degree(got) > 0) return { status: 'unreadable', message: `${p.unknown} の値を、数だけで答えます。` };
     if (!A.equal(got, read(p, p.answer))) return Object.assign({ status: 'wrong' }, diagnose(p, got));
     const issue = issueOf(p, text), say = p.judge === 'factor' ? FACTOR_ISSUE : p.judge === 'prime' ? PRIME_ISSUE : ISSUE;

@@ -102,7 +102,7 @@ with sync_playwright() as pw:
             pg.wait_for_selector('#result:not([hidden])', timeout=3000)
             assert '18 / 20' in pg.inner_text('#resultLine') and '時間切れ' in pg.inner_text('#missed'), pg.inner_text('#resultLine')
             assert '17 コンボ' in pg.inner_text('#resultLine')
-            shot('e-result'); loud = max((pg.wait_for_timeout(150), pg.evaluate('loud()'))[1] for _ in range(8)); assert 0.3 < loud < 1, ('a fanfare at the end', loud)
+            shot('e-result'); ended = pg.evaluate('notes'); pg.wait_for_timeout(1200); assert pg.evaluate('notes') == ended, 'no fanfare after a miss'
             pg.click('#gearMenu > button'); pg.click('#sound [data-v=off]'); pg.keyboard.press('Escape'); silent = pg.evaluate('notes'); drums = pg.evaluate('hits'); quiet = len(pg.evaluate('said'))
             # again, the missed two: they wait at the line
             pg.click('text=間違えた2問を直す')
@@ -183,7 +183,7 @@ with sync_playwright() as pw:
             # ---- every step: one right, one wrong (the longest explanation must fit) ----
             SOLVE_ANY = '''(right) => { const q = document.querySelector('.block.active:not(.hit)'), judge = q.dataset.judge, now = asked[document.querySelectorAll('#progress i.good, #progress i.miss').length];
               // Two-number answers and problems in words: the app's own marking, which the tests in test/ check on its own
-              if (now.note || ['pair', 'line'].includes(judge)) return 1 + [...document.querySelectorAll('.choice .math')].findIndex((c) => (Drills.check(now, c.textContent.replace(/[a-z]=/g, '').replace(/、/g, ',').replace(/−/g, '-')).status === 'correct') === right);
+              if (now.note || ['pair', 'line', 'roots'].includes(judge)) return 1 + [...document.querySelectorAll('.choice .math')].findIndex((c) => (Drills.check(now, c.textContent.replace(/[a-z]=/g, '').replace(/、/g, ',').replace(/−/g, '-')).status === 'correct') === right);
               const parts = [...q.querySelectorAll('.math')].map((m) => m.textContent.replace(/、/g, ',').replace(/−/g, '-'));
               let text = parts.pop();
               for (const m of (parts[0] || '').matchAll(/([a-z])=(-?\\d+)/g)) text = text.replaceAll(m[1], `(${m[2]})`);
@@ -249,7 +249,13 @@ with sync_playwright() as pw:
             pg.keyboard.type(x); pg.keyboard.press('Enter'); assert '区切って' in pg.inner_text('#feedback')
             pg.click('#pad button:has-text(",")'); pg.keyboard.type(y); shot('g-write-pair'); assert fits(); pg.keyboard.press('Enter'); assert '正解' in pg.inner_text('#feedback'); pg.click('#quit')
             pg.click('[data-step=fn-two]'); pg.keyboard.type(pg.evaluate('asked[0].answer')); shot('g-write-line'); assert fits(); pg.keyboard.press('Enter'); assert '正解' in pg.inner_text('#feedback'); pg.click('#quit')
-            pg.click('#course [data-v=h1]'); pg.click('[data-step=root-conj]')
+            pg.click('#course [data-v=h1]'); pg.click('[data-step=quad-half]'); assert pg.inner_text('#eqsign') == 'x='
+            ans = pg.evaluate('asked[0].answer')
+            for ch in ans:   # the signs that a tablet's keyboard lacks, by the keypad
+                pg.click(f'#pad button:has-text("{ch}")') if ch in '±√' else pg.keyboard.type(ch)
+            shot('g-write-roots'); assert fits(); pg.keyboard.press('Enter'); assert '正解' in pg.inner_text('#feedback'), ans
+            pg.click('#quit'); pg.click('[data-step=quad-factor]'); assert pg.locator('#pad button:has-text(",")').count() == 1; pg.click('#quit')
+            pg.click('[data-step=root-conj]')
             ans = pg.evaluate("Algebra.format(Algebra.parse(document.querySelector('#problem').textContent))")
             pg.keyboard.type('('); pg.click('#pad button:has-text("√")'); pg.keyboard.type('5+r2)/3'); shot('g-write')
             assert pg.evaluate("document.getElementById('answer').textContent") == '(√5+√2)/3'

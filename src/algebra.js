@@ -136,6 +136,18 @@
     return add(mul(two[0], new Map([['x', rat(1)]])), mul(two[1], new Map([['y', rat(1)]])));
   }
 
+  /* The solutions of an equation: '2,-3', '2±√3', '(-3±√5)/2'. Kept as (x-p)(x-q), so that equal() ignores their order. */
+  const splitRoots = (text) => normalize(text).replace(/、/g, ',').split(',').flatMap((t) => (t.includes('±') ? [t.replace('±', '+'), t.replace('±', '-')] : [t]));
+  function parseRoots(text) {
+    let p = new Map([['', rat(1)]]); const seen = [];
+    for (const r of splitRoots(text).map(parse)) {
+      if (degree(r)) throw new Error('not a number');
+      if (seen.some((o) => equal(o, r))) continue;
+      seen.push(r); p = mul(p, add(new Map([['x', rat(1)]]), r, -1));
+    }
+    return p;
+  }
+
   /* format(poly) → text: higher degree first, then alphabetical, constants last. */
   function format(p) {
     if (!p.size) return '0';
@@ -229,5 +241,5 @@
     return null;
   }
 
-  return { rat, gcd, factoredIssue, primeIssue, root, parse, parsePair, equal, add, mul, degree, format, normalize, expandedIssue };
+  return { rat, gcd, factoredIssue, primeIssue, root, parse, parsePair, parseRoots, splitRoots, equal, add, mul, degree, format, normalize, expandedIssue };
 });

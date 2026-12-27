@@ -28,6 +28,11 @@ const LETTERS = { x: 1.37, y: -2.11, a: 0.83, b: 2.9, c: -1.7 };
  * and the text of the problem, never from the app's own marking. */
 function numbers(p, t) {
   if (p.judge === 'solve') { const at = { x: value(t, {}) }; return holds(p.text, at) ? at : null; }
+  if (p.judge === 'roots') {   // each one solves the equation, and there are as many as its discriminant says
+    const xs = [...new Set(t.split(',').flatMap((r) => (r.includes('±') ? [r.replace('±', '+'), r.replace('±', '-')] : [r])).map((r) => value(r, {})))];
+    const [l, m] = p.text.split('='), f = (x) => value(l, { x }) - value(m, { x }), c = f(0), a = (f(1) + f(-1)) / 2 - c, b = (f(1) - f(-1)) / 2, D = b * b - 4 * a * c;
+    return D > -1e-9 && xs.length === (D > 1e-9 ? 2 : 1) && xs.every((x) => holds(p.text, { x })) ? { x: xs[0] } : null;
+  }
   if (p.judge === 'pair') { const [x, y] = t.split(',').map((n) => value(n, {})); return p.text.split(';').every((e) => holds(e, { x, y })) ? { x, y } : null; }
   const points = [...(p.note || '').matchAll(/\((-?\d+),(-?\d+)\)/g)].map((m) => [Number(m[1]), Number(m[2])]);
   if (points.length) {   // the line through them
@@ -37,7 +42,7 @@ function numbers(p, t) {
   const at = { ...LETTERS, [p.unknown]: value(t, LETTERS) };
   return holds(p.text, at) ? at : null;
 }
-const byNumbers = (p) => ['solve', 'pair', 'line'].includes(p.judge);
+const byNumbers = (p) => ['solve', 'pair', 'line', 'roots'].includes(p.judge);
 const isLike = (s) => s.id.startsWith('like-');
 /* phases: the ids of the units (Drills.PHASES) to check */
 export function checkSteps(phases) {
@@ -72,7 +77,7 @@ export function checkSteps(phases) {
         // (x÷5 typed as it is reads as x/5, which is the answer)
         if (!p.given && !p.unknown && !p.note && step.id !== 'write-div') assert.equal(D.check(p, p.text).status, 'unfinished', p.text);
         // every line of the worked answer is true as well
-        for (const w of p.work) if (w.from && w.from.includes('=')) assert.ok(holds(w.from, numbers(p, p.answer)), `${p.text}: ${w.from}`);
+        for (const w of p.work) if (w.from && w.from.includes('=')) assert.ok([w.from.replace('±', '+'), w.from.replace('±', '-')].some((t) => holds(t, numbers(p, p.answer))), `${p.text}: ${w.from}`);
           else if (w.from) assert.ok(Math.abs(value(w.from, at) - (w.to ? value(w.to, at) : value(p.answer, at))) < 1e-9, `${p.text}: ${w.from} = ${w.to || p.answer}`);
       }
     });
