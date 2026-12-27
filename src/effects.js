@@ -134,14 +134,14 @@ window.Effects = (function () {
     burst(r.left + r.width / 2, Math.max(r.top + r.height / 2, 60), big ? 110 : 34, big ? 900 : 560);
     chord(CANON[turn++ % CANON.length], big);
   }
-  /* late: no answer in time. Returns the tease it says, {text, level: 1–4}, for the page to show. */
+  /* late: no answer in time. Returns the line it says, {text, level: 1–4, kind}, for the page to show. */
   function wrong(late = false) {
-    const level = Math.min(TEASES.length, 1 + Math.floor(mistakes++ / PER_LEVEL)), c = draw((late ? LATE : TEASES)[level - 1]);
+    const level = Math.min(TEASES.length, 1 + Math.floor(mistakes++ / PER_LEVEL)), c = draw((kind ? late ? COMFORTS_LATE : COMFORTS : late ? LATE : TEASES)[level - 1]);
     damp();
     bits.length = 0;   // no paper left falling over the explanation (the next frame wipes the canvas)
-    setTimeout(() => say(c.text, 1.5 + level * 0.1, 1 + level * 0.06), 300);   // after the low notes
+    setTimeout(() => kind ? say(c.text, 1.35, 1) : say(c.text, 1.5 + level * 0.1, 1 + level * 0.06), 300);   // after the low notes
     play([[-14, 0, .22, .1, 'sine'], [-17, .12, .3, .1, 'sine']]);
-    return { text: c.text, level };
+    return { text: c.text, level, kind };
   }
   // "I'm so happy!" around Japan. Written in kana, because the voice reads kanji and dialect words unreliably.
   const CHEERS = [
@@ -238,8 +238,22 @@ window.Effects = (function () {
     ['おひるね しちゃったよー!', 'カタツムリに ぬかれたよー!', 'ゆっくり おちたのになー?', 'おべんとう 食べおわったよー!', '線の うえで おどっちゃうよー!', 'カップめん、のびちゃったー!'],
     ['まってる あいだに 年を こしたよー!', '線に ついて、おふろも はいったよー!', 'あくびが とまりませーん!', 'まちすぎて ひげが はえたー!', '答えは 郵便で おくってねー!', '化石に なっちゃう ところー!'],
   ]);
+  /* The other choice in ⚙: encouragement, in the same four levels. What grows is the warmth. No line claims that the answer
+   * was close or that the problem is easy: neither is known here, and both hurt when they are not true. */
+  const COMFORTS = lines([
+    ['どんまい!', 'だいじょうぶ、だいじょうぶ!', 'つぎ、いってみよう!', 'まちがえても へいきだよ!', 'ここで 気づけて よかった!', 'ひとつ おぼえられるね!', 'あわてなくて いいよ!', 'ゆっくり 見なおそう!', 'いい チャレンジ だったよ!', 'きりかえて いこう!', 'つぎは きっと できる!', 'よし、たしかめてみよう!'],
+    ['まちがえた ぶんだけ つよくなる!', 'その ちょうしで つづけよう!', '考えたことが 力に なるよ!', 'だれでも 通る 道だよ!', 'ひと呼吸 おいて いこう!', 'ここが のびる ところ!', 'わかれば こっちの もの!', 'いっしょに 見てみよう!', 'あせらず、一歩ずつ!', 'まだまだ これから!', 'つづけているのが えらい!', 'まちがいは 宝もの だよ!'],
+    ['むずかしい ところに いどんでるね!', 'あきらめないのが かっこいい!', 'ここまで よく がんばってる!', 'にがてが 見つかったら チャンス!', '深呼吸して、もう一問!', 'ちゃんと 前に すすんでるよ!', 'ねばりづよさ、すごい!', 'なんど まちがえても いいんだよ!', 'おうえん してるよー!', 'きょうの がんばりは 消えないよ!', 'じっくり いこう、だいじょうぶ!', 'いまの なやみが 力に なる!'],
+    ['さいごまで いっしょに いこう!', 'つづける きみは もう すごい!', 'ここまで きたのが りっぱ!', 'きみの ペースで いいんだよ!', 'つかれたら ひとやすみ しよう!', 'たくさん いどんだ しょうこ だよ!', 'あしたの きみは もっと つよい!', 'ずっと みかた だからね!', 'その がんばり、ちゃんと 見てるよ!', 'にげないのが いちばん えらい!', 'できるまで なんどでも いこう!', 'きょう ならったことは のこるよ!'],
+  ]);
+  const COMFORTS_LATE = lines([
+    ['じかんぎれ、だいじょうぶ!', 'よく 考えていたね!', 'つぎは 間に合うよ!', 'あわてなくて いいよ!', 'じっくり 考えるのも 大事!', 'どんまい、つぎ いこう!'],
+    ['考えた 時間は むだじゃないよ!', 'はやさは あとから ついてくる!', 'まずは やり方を 見てみよう!', 'なれたら はやく なるよ!', 'あせらず いこう!', 'ていねいに 考えてるね!'],
+    ['ゆっくりでも すすんでるよ!', 'くりかえせば はやく なる!', 'ひと呼吸 おいて、つぎ いこう!', 'さいごまで 考えたのが えらい!', 'じっくり タイプも かっこいい!', 'おうえん してるよー!'],
+    ['きみの ペースで いいんだよ!', 'はやさより わかることが 大事!', 'ここまで つづけて えらい!', 'つかれたら ひとやすみ しよう!', '「じっくり」で やるのも いいよ!', 'さいごまで いっしょに いこう!'],
+  ]);
   const PER_LEVEL = 2;   // this many mistakes, then the next level
-  let mistakes = 0;
+  let mistakes = 0, kind = false;   // kind: encourage instead of teasing
   // Any but the one used last time
   const used = new Map();
   function draw(list) {
@@ -311,5 +325,5 @@ window.Effects = (function () {
     fanfare();
     return cheer;
   }
-  return { CHEERS, STARTS, TEASES, LATE, correct, wrong, perfect, begin, audio, output: () => bus, setSound(on) { soundOn = on; }, count: () => bits.length };
+  return { CHEERS, STARTS, TEASES, LATE, COMFORTS, COMFORTS_LATE, correct, wrong, perfect, begin, audio, output: () => bus, setSound(on) { soundOn = on; }, setKind(on) { kind = on; }, count: () => bits.length };
 })();

@@ -69,7 +69,8 @@ with sync_playwright() as pw:
             shot('a-fall')
             assert 30 < pg.evaluate('hits') < 90 and pg.evaluate('Beat.bpm()') == 132, ('drums', pg.evaluate('hits'))   # 9.6 s at 132, about 7 hits a second
             assert 0.2 < pg.evaluate('loud()') < 1, ('drums must be heard', pg.evaluate('loud()'))
-            led = [pg.evaluate('Beat.lead()') for _ in range(40)]; assert max(led) > 0.05 and min(led) >= 0, led
+            led = pg.evaluate('new Promise((r) => { const l = [], t = setInterval(() => { l.push(Beat.lead()); if (l.length === 60) { clearInterval(t); r(l); } }, 15); })')   # over more than one beat
+            assert max(led) > 0.05 and min(led) >= 0, led
             pg.keyboard.press(str(pg.evaluate(PICK, True))); pg.wait_for_timeout(200); shot('b-hit')
             assert pg.evaluate('Effects.count()') > 0 and pg.evaluate('notes') == 12, 'confetti and a chord of four notes'
             assert pg.locator('#progress i.good').count() == 1
@@ -78,12 +79,12 @@ with sync_playwright() as pw:
             assert pg.evaluate('Effects.TEASES[0].map((c) => c.text)').count(tease) == 1 and pg.evaluate('said').pop() == tease, tease
             shot('c-wrong')
             tall = pg.evaluate('''() => { const n = document.querySelector('#panel .tease'), was = n.textContent, bad = [];
-              [Effects.TEASES, Effects.LATE].forEach((s) => s.forEach((l, i) => l.forEach((c) => { n.className = 'tease level' + (i + 1); n.textContent = c.text; if (n.offsetHeight > LIMIT) bad.push(c.text); })));
+              [Effects.TEASES, Effects.LATE, Effects.COMFORTS, Effects.COMFORTS_LATE].forEach((s, k) => s.forEach((l, i) => l.forEach((c) => { n.className = k > 1 ? 'tease kind' : 'tease level' + (i + 1); n.textContent = c.text; if (n.offsetHeight > LIMIT) bad.push(c.text); })));
               n.className = 'tease level4'; n.textContent = Effects.TEASES[3][5].text; return bad; }'''.replace('LIMIT', '70' if phone else '50'))   # two lines on a phone
             assert not tall, ('every tease on one line', tall)
             long = pg.evaluate('''() => { const stage = document.getElementById('stage'), n = Dom.el('p', 'begin'); n.style.animation = 'none'; stage.prepend(n);
               const bad = Effects.STARTS.filter((c) => { n.replaceChildren(c.text, ...(c.from ? [Dom.el('small', '', c.from)] : [])); return n.offsetHeight > 95 || n.scrollWidth > stage.clientWidth; }).map((c) => c.text);
-              n.remove(); const all = [Effects.STARTS, Effects.CHEERS].map((l) => l.map((c) => c.text + c.from)).concat([Effects.TEASES.flat(), Effects.LATE.flat()].map((l) => l.map((c) => c.text)));
+              n.remove(); const all = [Effects.STARTS, Effects.CHEERS].map((l) => l.map((c) => c.text + c.from)).concat([Effects.TEASES.flat(), Effects.LATE.flat(), ...Effects.COMFORTS, ...Effects.COMFORTS_LATE].map((l) => l.map((c) => c.text)));
               return bad.concat(all.flatMap((l) => l.filter((t, i) => l.indexOf(t) !== i))); }''')
             assert not long, ('every start fits, and nothing is listed twice', long)
             pg.wait_for_timeout(1100); shot('c-wrong4'); assert pg.locator('.choice.right').count() == 1
@@ -143,11 +144,15 @@ with sync_playwright() as pw:
             pg.click('text=段階の一覧')
             assert pg.is_disabled('#weak'), 'a set without a miss clears its step'
             # the drums stay off after a reload, with the chimes still on
-            pg.click('#gearMenu > button'); shot('i-menu'); pg.click('#drums [data-v=off]'); pg.keyboard.press('Escape'); pg.reload()
-            assert pg.get_attribute('#drums [data-v=off]', 'aria-pressed') == 'true', 'the choice is kept'
+            pg.click('#gearMenu > button'); assert pg.get_attribute('#miss [data-v=tease]', 'aria-pressed') == 'true'; pg.click('#miss [data-v=cheer]'); shot('i-menu'); pg.click('#drums [data-v=off]'); pg.keyboard.press('Escape'); pg.reload()
+            assert pg.get_attribute('#drums [data-v=off]', 'aria-pressed') == 'true' and pg.get_attribute('#miss [data-v=cheer]', 'aria-pressed') == 'true', 'the choice is kept'
             pg.click('[data-step=like-two]'); pg.wait_for_timeout(400); assert pg.evaluate('hits') == 0, 'no drums when they are off'
             pg.keyboard.press(str(pg.evaluate(PICK, True))); assert pg.evaluate('notes') > 0; pg.wait_for_timeout(250)
-            assert 0.25 < pg.evaluate('loud()') < 1, ('the chord by itself is loud enough', pg.evaluate('loud()')); pg.click('#quit')
+            assert 0.25 < pg.evaluate('loud()') < 1, ('the chord by itself is loud enough', pg.evaluate('loud()'))
+            pg.keyboard.press(str(pg.evaluate(PICK, False))); kind = pg.inner_text('#panel .tease.kind'); pg.wait_for_timeout(400); shot('c-kind')
+            assert pg.evaluate('(t) => Effects.COMFORTS[0].some((c) => c.text === t)', kind) and pg.evaluate('said').pop() == kind and pg.evaluate(PANEL), kind
+            assert pg.evaluate("(() => { const w = Effects.wrong(true); return Effects.COMFORTS_LATE[0].some((c) => c.text === w.text); })()"), 'kind when it is too late, too'
+            pg.click('#quit')
             # ---- writing ----
             pg.click('#mode [data-v=write]')
             pg.click('[data-step=like-two]')
@@ -165,7 +170,7 @@ with sync_playwright() as pw:
             assert 'まだまとめられる' in pg.inner_text('#feedback')
             for _ in range(30): pg.keyboard.press('Backspace')
             pg.keyboard.type('9x^2'); pg.keyboard.press('Enter')
-            shot('4wrong'); assert pg.locator('.feedback .tease').count() == 1 and fits(); assert '次数' in pg.inner_text('#feedback')
+            shot('4wrong'); assert pg.locator('.feedback .tease.kind').count() == 1 and fits(); assert '次数' in pg.inner_text('#feedback')
             pg.keyboard.press('Enter'); shot('5work'); assert fits(), 'the worked answer must fit'
             assert '答え' in pg.inner_text('#feedback')
             pg.keyboard.press('Enter')
@@ -200,6 +205,20 @@ with sync_playwright() as pw:
               };
               return 1 + [...document.querySelectorAll('.choice .math')].findIndex((c) => ok(c.textContent.replace(/−/g, '-')) === right); }'''
             pg.click('#speed [data-v=wait]')
+            if not low:   # the same many problems every time, with every explanation a choice can bring: a random one or two would miss the rare long ones
+                pg.click('[data-step=num-add]'); pg.wait_for_timeout(270)
+                over = pg.evaluate('''() => { const { el, problem, note, work, button, fit } = Dom, panel = document.getElementById('panel'), bad = {}; panel.hidden = false;
+                  let seed = 1;
+                  for (const st of Drills.STEPS) for (const q of [1, 2, 3, 4].flatMap(() => Drills.makeSet(st, 10, Drills.seeded(seed++)))) {
+                    const wrong = Drills.choices(q, Drills.seeded(seed++)).filter((c) => c !== q.answer).map((c) => Drills.check(q, c));
+                    for (const r of [...new Map(wrong.map((r) => [r.message, r])).values(), { message: '線に着きました。答えはこうなります。' }]) {
+                      const head = el('p', 'panel-problem'), again = problem(q); head.append(again);
+                      panel.replaceChildren(el('p', 'tease level4', Effects.TEASES[3][5].text), head, note(r), work(q), button('次へ', () => {}, 'btn main')); fit([[again, panel]]);
+                      const px = Math.max(panel.scrollHeight - panel.clientHeight, panel.scrollWidth - panel.clientWidth);
+                      if (px > (bad[st.id] || [0])[0]) bad[st.id] = [px, q.text, r.message];
+                    } }
+                  return bad; }''')
+                assert not over, ('every explanation fits', over); pg.click('#quit')
             for step in pg.evaluate('Drills.STEPS.map((s) => s.id)'):
                 pg.click('#course [data-v=%s]' % pg.evaluate('(id) => Drills.PHASES.find((p) => p.steps.some((s) => s.id === id)).course', step))
                 pg.click(f'[data-step={step}]')

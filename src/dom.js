@@ -131,6 +131,6 @@ window.Dom = (function () {
     if (scale > 0 && scale < 1) for (const [t] of pairs) t.style.fontSize = (scale * 0.985).toFixed(3) + 'em';
   }
   window.addEventListener('resize', () => { for (const p of fitted) if (p[0][0].isConnected) refit(p); else fitted.delete(p); });
-  const tease = (t) => el('p', 'tease level' + t.level, t.text);
+  const tease = (t) => el('p', t.kind ? 'tease kind' : 'tease level' + t.level, t.text);
   return { el, fit, refit, tease, renderMath, math, problem, answerText, drawMaru, work, note, button };
 })();

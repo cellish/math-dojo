@@ -7,12 +7,12 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f6f4">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16211f">
 <link rel="icon" href="data:,">
-<script src="vendor/dojo-shared/ui/src/store.js?v=14"></script>
-<script src="vendor/dojo-shared/ui/src/theme.js?v=14"></script>
-<script src="vendor/dojo-shared/ui/src/menu.js?v=14"></script>
+<script src="vendor/dojo-shared/ui/src/store.js?v=15"></script>
+<script src="vendor/dojo-shared/ui/src/theme.js?v=15"></script>
+<script src="vendor/dojo-shared/ui/src/menu.js?v=15"></script>
 <script>DojoUI.theme.init({ key: 'dojo.algebra.theme.v1', bg: { light: '#f3f6f4', dark: '#16211f' } });</script>
-<link rel="stylesheet" href="vendor/dojo-shared/ui/src/menu.css?v=14">
-<link rel="stylesheet" href="src/style.css?v=14">
+<link rel="stylesheet" href="vendor/dojo-shared/ui/src/menu.css?v=15">
+<link rel="stylesheet" href="src/style.css?v=15">
 </head>
 <body>
 <header class="top">
@@ -31,6 +31,8 @@
         <div class="dojo-seg" id="sound" role="group" aria-label="効果音"><button type="button" data-v="on">オン</button><button type="button" data-v="off">オフ</button></div></div>
       <div class="dojo-row"><span class="dojo-lbl">ドラム</span>
         <div class="dojo-seg" id="drums" role="group" aria-label="ドラム"><button type="button" data-v="on">オン</button><button type="button" data-v="off">オフ</button></div></div>
+      <div class="dojo-row"><span class="dojo-lbl">ミスのとき</span>
+        <div class="dojo-seg" id="miss" role="group" aria-label="間違えたときのセリフ"><button type="button" data-v="tease">あおる</button><button type="button" data-v="cheer">はげます</button></div></div>
     </div>
   </span>
 </header>
@@ -76,19 +78,19 @@
     <div id="missed"></div>
   </section>
 </main>
-<script src="src/algebra.js?v=14"></script>
-<script src="src/steps.js?v=14"></script>
-<script src="src/steps-h1.js?v=14"></script>
-<script src="src/steps-factor.js?v=14"></script>
-<script src="src/steps-num.js?v=14"></script>
-<script src="src/steps-j2.js?v=14"></script>
-<script src="src/steps-quad.js?v=14"></script>
-<script src="src/drills.js?v=14"></script>
-<script src="src/weak.js?v=14"></script>
-<script src="src/dom.js?v=14"></script>
-<script src="src/effects.js?v=14"></script>
-<script src="src/beat.js?v=14"></script>
-<script src="src/fall.js?v=14"></script>
-<script src="src/app.js?v=14"></script>
+<script src="src/algebra.js?v=15"></script>
+<script src="src/steps.js?v=15"></script>
+<script src="src/steps-h1.js?v=15"></script>
+<script src="src/steps-factor.js?v=15"></script>
+<script src="src/steps-num.js?v=15"></script>
+<script src="src/steps-j2.js?v=15"></script>
+<script src="src/steps-quad.js?v=15"></script>
+<script src="src/drills.js?v=15"></script>
+<script src="src/weak.js?v=15"></script>
+<script src="src/dom.js?v=15"></script>
+<script src="src/effects.js?v=15"></script>
+<script src="src/beat.js?v=15"></script>
+<script src="src/fall.js?v=15"></script>
+<script src="src/app.js?v=15"></script>
 </body>
 </html>

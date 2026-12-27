@@ -12,13 +12,13 @@
   const store = DojoUI.createStore({
     key: DojoUI.keyName('algebra', 'progress', 1),
     // best: {stepId: {right, sec}} (writing); fall: {'stepId/speed': {right, score}}; slips: {kind: count}; weak: {stepId: points} (weak.js)
-    defaults: { best: {}, fall: {}, slips: {}, prefs: { mode: 'fall', speed: 'slow', sound: 'on', drums: 'on', course: 'j1' } },
+    defaults: { best: {}, fall: {}, slips: {}, prefs: { mode: 'fall', speed: 'slow', sound: 'on', drums: 'on', miss: 'tease', course: 'j1' } },
     normalize(d) {
       const best = {}, fall = {}, slips = {}, pf = isPlain(d.prefs) ? d.prefs : {};
       for (const [k, v] of Object.entries(isPlain(d.fall) ? d.fall : {})) {
         if (isPlain(v) && Number.isInteger(v.right) && v.right >= 0 && v.right <= FALL_COUNT && Number.isFinite(v.score)) fall[k] = { right: v.right, score: v.score };
       }
-      const prefs = { mode: pf.mode === 'write' ? 'write' : 'fall', speed: pf.speed in Fall.SPEEDS ? pf.speed : 'slow', sound: pf.sound === 'off' ? 'off' : 'on', drums: pf.drums === 'off' ? 'off' : 'on', course: D.COURSES.some((c) => c.id === pf.course) ? pf.course : 'j1' };
+      const prefs = { mode: pf.mode === 'write' ? 'write' : 'fall', speed: pf.speed in Fall.SPEEDS ? pf.speed : 'slow', sound: pf.sound === 'off' ? 'off' : 'on', drums: pf.drums === 'off' ? 'off' : 'on', miss: pf.miss === 'cheer' ? 'cheer' : 'tease', course: D.COURSES.some((c) => c.id === pf.course) ? pf.course : 'j1' };
       for (const [k, v] of Object.entries(isPlain(d.best) ? d.best : {})) {
         if (isPlain(v) && Number.isInteger(v.right) && v.right >= 0 && v.right <= COUNT && Number.isFinite(v.sec)) best[k] = { right: v.right, sec: v.sec };
       }
@@ -309,6 +309,9 @@
   const setDrums = (v) => { press('drums', v); Beat.setOn(v === 'on'); };
   $('drums').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { store.data.prefs.drums = b.dataset.v; store.save(); setDrums(b.dataset.v); } });
   setDrums(store.data.prefs.drums);
+  const setMiss = (v) => { press('miss', v); Effects.setKind(v === 'cheer'); };
+  $('miss').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { store.data.prefs.miss = b.dataset.v; store.save(); setMiss(b.dataset.v); } });
+  setMiss(store.data.prefs.miss);
   DojoUI.menu.init();
   $('quit').addEventListener('click', home);
   home();
