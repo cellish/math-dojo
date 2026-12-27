@@ -1,0 +1,197 @@
+/* Problems and marking for each step. No DOM, no Math.random: the caller passes the random function,
+ * so a test (or a daily drill later) can repeat the same problems from a seed. */
+(function (root, factory) {
+  const ns = factory(typeof module === 'object' && module.exports ? require('./algebra.js') : root.Algebra, typeof module === 'object' && module.exports ? require('./steps.js') : root.Steps);
+  if (typeof module === 'object' && module.exports) module.exports = ns;
+  else root.Drills = ns;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (A, S) {
+  'use strict';
+
+  function seeded(seed) {   // mulberry32
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const int = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+  const pick = (rng, list) => list[int(rng, 0, list.length - 1)];
+  const nonzero = (rng, m) => int(rng, 1, m) * (rng() < 0.5 ? -1 : 1);
+  function shuffle(rng, list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = int(rng, 0, i); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  const textOf = (terms) => terms.map(({ c, v }, i) =>
+    (c < 0 ? '-' : i ? '+' : '') + (Math.abs(c) === 1 && v ? '' : Math.abs(c)) + v).join('');
+  const sum = (terms, v) => terms.filter((t) => t.v === v).reduce((s, t) => s + t.c, 0);
+  const kinds = (terms) => [...new Set(terms.map((t) => t.v))].sort((a, b) => (a === '') - (b === '') || (a < b ? -1 : 1));
+
+  /* weight: how much longer a problem takes to read and work out (it stretches the fall time).
+   * The ids are storage keys for the records: never rename one. */
+  const LIKE = [
+    { id: 'like-plus', title: '同じ文字をまとめる', example: '3x+5x', letters: ['x', 'a'], weight: 1,
+      make(rng) { const v = pick(rng, this.letters); return [{ c: int(rng, 1, 9), v }, { c: int(rng, 1, 9), v }]; } },
+    { id: 'like-minus', title: '負の係数が入る', example: '2x-7x+x', letters: ['x', 'a'], weight: 1.2,
+      make(rng) {
+        const v = pick(rng, this.letters), n = int(rng, 2, 3);
+        return Array.from({ length: n }, () => ({ c: nonzero(rng, 9), v }));
+      },
+      ok: (terms) => terms.some((t) => t.c < 0) },
+    { id: 'like-const', title: '文字の項と数の項', example: '4x-3-6x+8', letters: ['x', 'a'], weight: 1.6,
+      make(rng) {
+        const v = pick(rng, this.letters);
+        return shuffle(rng, [v, v, '', '']).map((k) => ({ c: nonzero(rng, 9), v: k }));
+      } },
+    { id: 'like-two', title: '2種類の文字', example: '5x+2y-3x-6y', letters: ['x', 'y'], weight: 1.6,
+      make(rng) { return shuffle(rng, ['x', 'x', 'y', 'y']).map((k) => ({ c: nonzero(rng, 9), v: k })); } },
+  ];
+
+  const PHASES = S.PHASES.map((ph) => (ph.id === 'like' ? { ...ph, steps: LIKE } : ph));
+  const STEPS = PHASES.flatMap((ph) => ph.steps);
+
+  // A problem from steps.js is usable when nothing vanished, its fractions are in lowest terms and three
+  // different wrong answers are left. Slips that happen to equal the answer, or an earlier slip, are dropped.
+  function usable(q) {
+    for (const f of [q.coprime, q.coprime2]) if (f && A.gcd(f[0], f[1]) !== 1) return null;
+    const right = A.parse(q.answer), kept = [];
+    if (!right.size || (q.grid && (!q.grid.a || !q.grid.b))) return null;
+    for (const s of q.slips) {
+      const p = A.parse(s.t);
+      if (!A.equal(p, right) && !kept.some((k) => A.equal(A.parse(k.t), p))) kept.push(s);
+    }
+    return kept.length < 3 ? null : { given: q.given, text: q.text, answer: q.answer, slips: kept, grid: q.grid, work: q.work };
+  }
+
+  function makeProblem(step, rng) {
+    while (!LIKE.includes(step)) {
+      const q = usable(step.make(rng));
+      if (q) return { step: step.id, ...q };
+    }
+    for (;;) {
+      const terms = step.make(rng);
+      // A term that cancels to nothing is a special case that needs its own explanation; keep it out here.
+      if (kinds(terms).some((v) => sum(terms, v) === 0) || (step.ok && !step.ok(terms))) continue;
+      const text = textOf(terms);
+      return { step: step.id, terms, text, answer: A.format(A.parse(text)) };
+    }
+  }
+  function makeSet(step, count, rng) {
+    const out = [], seen = new Set();
+    while (out.length < count) {
+      const p = makeProblem(step, rng);
+      const id = `${p.given || ''}:${p.text}`;
+      if (seen.has(id)) continue;
+      seen.add(id); out.push(p);
+    }
+    return out;
+  }
+
+  // The lines of the worked answer. Like terms: one line per kind of term, how its coefficients combine.
+  function explain(p) {
+    if (p.work) return p.work;
+    return kinds(p.terms).map((v) => {
+      const own = p.terms.filter((t) => t.v === v);
+      const coef = own.map(({ c }, i) => (c < 0 ? '-' : i ? '+' : '') + Math.abs(c)).join('');
+      const one = textOf([{ c: sum(own, v), v }]);
+      return { name: v ? `${v} の項` : '数の項', from: v ? `(${coef})${v}` : coef, to: one };
+    });
+  }
+
+  function knownChoices(p, rng) {
+    const g = p.grid;
+    if (g) {   // the same 2×2 crossing as below
+      const wrong = (list, fill, c) => {
+        const ok = (x) => (typeof x.c === 'number' ? x.c !== 0 && x.c !== c : true), real = list.filter(ok);
+        return pick(rng, real.length && rng() < 0.75 ? real : fill.filter(ok)).c;
+      };
+      const a = wrong(g.as, g.near[0], g.a), b = wrong(g.bs, g.near[1], g.b);
+      return shuffle(rng, [p.answer, S.lin(a, g.b, g.v), S.lin(g.a, b, g.v), S.lin(a, b, g.v)]);
+    }
+    // Real slips first; near misses only fill up
+    const real = shuffle(rng, p.slips.filter((s) => s.kind !== 'calc')), calc = shuffle(rng, p.slips.filter((s) => s.kind === 'calc'));
+    return shuffle(rng, [p.answer, ...real.concat(calc).slice(0, 3).map((s) => s.t)]);
+  }
+
+  /* choices(problem, rng) → four different answer texts in random order, exactly one right.
+   * The wrong ones come from real slips (a lost sign, unlike terms merged, x+x = x^2, arithmetic).
+   * With two kinds of term they form a 2×2 grid (each coefficient appears twice): if every wrong answer were the
+   * right one with a single change, the right one could be picked out as "the most alike" without calculating. */
+  function choices(p, rng) {
+    if (p.slips) return knownChoices(p, rng);
+    const ks = kinds(p.terms), c = ks.map((v) => sum(p.terms, v));
+    const write = (list) => A.format(A.parse(textOf(list) || '0'));
+    const slip = (i) => {   // a wrong, non-zero coefficient for kind i
+      const own = p.terms.filter((t, j) => t.v === ks[i] && j > 0);   // the first term's sign is hard to lose
+      for (;;) {
+        const r = own.length && rng() < 0.65 ? c[i] - 2 * pick(rng, own).c : rng() < 0.3 ? -c[i] : c[i] + pick(rng, [-2, -1, 1, 2]);
+        if (r !== c[i] && r !== 0) return r;
+      }
+    };
+    const right = p.answer;
+    for (;;) {
+      let list;
+      if (ks.length === 1) {
+        const v = ks[0], bad = slip(0);
+        list = rng() < 0.35 ? [write([{ c: bad, v }]), write([{ c: c[0], v: v + '^2' }]), write([{ c: bad, v: v + '^2' }])]
+          : [bad, slip(0), slip(0)].map((n) => write([{ c: n, v }]));
+      } else {
+        const a = slip(0), b = slip(1), two = (m, n) => write([{ c: m, v: ks[0] }, { c: n, v: ks[1] }]);
+        const merged = (m, n) => write([{ c: m + n, v: ks.join('') }]);
+        list = rng() < 0.35 ? [two(a, c[1]), merged(c[0], c[1]), merged(a, c[1])] : [two(a, c[1]), two(c[0], b), two(a, b)];
+      }
+      if (!list.includes('0') && new Set([right, ...list]).size === 4) return shuffle(rng, [right, ...list]);
+    }
+  }
+
+  const ISSUE = {
+    like: '値は合っています。まだまとめられる項があります。',
+    one: '値は合っています。文字の前の 1 は書きません。',
+    zero: '値は合っています。0 の項は書きません。',
+    fraction: '値は合っています。分数を約分しましょう。',
+    form: '値は合っています。数を文字の前に書き、かっこや余分な記号のない形にしましょう。',
+  };
+
+  // Guess the slip, most specific first. `kind` is saved with the record, so never rename one.
+  function diagnose(p, got) {
+    if (p.slips) {
+      let s = p.slips.find((k) => A.equal(A.parse(k.t), got));
+      if (p.grid && (!s || s.kind === 'calc')) {   // one coefficient may be a known slip while the other is off as well
+        const at = (list, key) => { const c = got.get(key); return c && list.find((k) => { const r = typeof k.c === 'number' ? A.rat(k.c) : k.c; return r.n === c.n && r.d === c.d; }); };
+        const { v, a, b, as, bs } = p.grid;
+        s = at(as.filter((k) => k.c !== a), v) || at(bs.filter((k) => k.c !== b), '') || s;
+      }
+      return s ? { kind: s.kind, message: s.m } : { kind: 'calc', message: '計算を見直しましょう。符号と係数を、1つずつ確かめます。' };
+    }
+    const right = A.parse(p.answer);
+    const flipped = p.terms.findIndex((t, i) => A.equal(got, A.parse(textOf(p.terms.map((u, j) => (j === i ? { c: -u.c, v: u.v } : u))))));
+    if (flipped >= 0) {
+      const t = p.terms[flipped];
+      return { kind: 'sign', message: '符号を見直しましょう。次の項は、前の符号もいっしょに動かします。', term: (t.c > 0 && flipped ? '+' : '') + textOf([t]) };
+    }
+    const ks = kinds(p.terms);
+    if (ks.length > 1 && got.size === 1 && ![...got.keys()][0].includes('^')) return { kind: 'unlike', message: '種類のちがう項は、1つにまとめられません。' };
+    if (A.degree(got) > 1) return { kind: 'power', message: 'たし算・ひき算では、文字の次数は変わりません。係数だけを計算します。' };
+    const off = ks.filter((v) => { const a = got.get(v), b = right.get(v); return !a || a.n !== b.n || a.d !== b.d; });
+    if (off.length === 1 && ks.length > 1) return { kind: 'calc', message: `${off[0] ? off[0] + ' の項' : '数の項'}の計算を見直しましょう。` };
+    return { kind: 'calc', message: '係数の計算を見直しましょう。' };
+  }
+
+  /* check(problem, text) → {status, kind?, message?, term?}
+   * status: 'correct' | 'wrong' | 'unfinished' (equal but not in final form) | 'unreadable'.
+   * Only 'wrong' counts as a miss: the other two are about writing, not about the calculation. */
+  function check(p, text) {
+    let got;
+    try { got = A.parse(text); } catch (e) { return { status: 'unreadable', message: '式として読めません。記号の続きや、書きかけの所がないか見てください。' }; }
+    if (!A.equal(got, A.parse(p.answer))) return Object.assign({ status: 'wrong' }, diagnose(p, got));
+    const issue = A.expandedIssue(text);
+    return issue ? { status: 'unfinished', kind: issue, message: ISSUE[issue] } : { status: 'correct' };
+  }
+
+  const rank = (right, total) => (right === total ? 'S' : right >= total * 0.8 ? 'A' : right >= total * 0.6 ? 'B' : 'C');
+
+  return { PHASES, STEPS, seeded, makeProblem, makeSet, explain, choices, check, rank };
+});

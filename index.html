@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>文字式道場</title>
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f6f4">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16211f">
+<link rel="icon" href="data:,">
+<script src="vendor/dojo-shared/ui/src/store.js"></script>
+<script src="vendor/dojo-shared/ui/src/theme.js"></script>
+<script src="vendor/dojo-shared/ui/src/menu.js"></script>
+<script>DojoUI.theme.init({ key: 'dojo.algebra.theme.v1', bg: { light: '#f3f6f4', dark: '#16211f' } });</script>
+<link rel="stylesheet" href="vendor/dojo-shared/ui/src/menu.css">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<header class="top">
+  <button type="button" class="btn" id="quit" hidden>やめる</button>
+  <button type="button" class="btn" id="pause" hidden>一時停止</button>
+  <div class="progress" id="progress" hidden></div>
+  <div class="score" id="score" hidden></div>
+  <span class="dojo-menu dojo-menu-right" id="gearMenu">
+    <button type="button" class="btn dojo-gear" aria-label="設定" title="設定"><span class="dojo-ico" data-ico="gear"></span></button>
+    <div class="dojo-pop" role="group" aria-label="設定">
+      <div class="dojo-row"><span class="dojo-ico" data-ico="theme"></span>
+        <div class="dojo-seg" id="theme" role="group" aria-label="配色">
+          <button type="button" data-v="auto">自動</button><button type="button" data-v="light">ライト</button><button type="button" data-v="dark">ダーク</button>
+        </div></div>
+      <div class="dojo-row"><span class="dojo-lbl">効果音</span>
+        <div class="dojo-seg" id="sound" role="group" aria-label="効果音"><button type="button" data-v="on">オン</button><button type="button" data-v="off">オフ</button></div></div>
+    </div>
+  </span>
+</header>
+
+<main>
+  <section id="home">
+    <h1>文字式道場</h1>
+    <div class="modes">
+      <div class="dojo-seg" id="mode" role="group" aria-label="答え方"><button type="button" data-v="fall">落ちてくる問題を4択で</button><button type="button" data-v="write">自分で書く</button></div>
+      <div class="dojo-seg" id="speed" role="group" aria-label="速さ"><button type="button" data-v="wait">じっくり</button><button type="button" data-v="slow">ゆっくり</button><button type="button" data-v="normal">ふつう</button><button type="button" data-v="fast">はやい</button></div>
+    </div>
+    <p class="lead" id="lead"></p>
+    <div class="phases" id="steps"></div>
+  </section>
+
+  <section id="drill" hidden aria-label="練習">
+    <div class="sheet">
+      <p class="ask">次の式を計算しなさい。</p>
+      <p class="problem" id="problem"></p>
+      <div class="answer-row">
+        <span class="math eqsign" aria-hidden="true">=</span>
+        <div class="answer math" id="answer" role="textbox" aria-readonly="true" aria-label="答え" tabindex="0"></div>
+        <svg class="maru" id="maru" aria-hidden="true"><path pathLength="1"/></svg>
+      </div>
+      <div class="feedback" id="feedback" aria-live="polite"></div>
+    </div>
+    <div class="pad" id="pad"></div>
+  </section>
+
+  <section id="fall" hidden aria-label="落ちてくる問題">
+    <div class="stage" id="stage"><div class="hitline"></div><div class="panel" id="panel" aria-live="polite" hidden></div></div>
+    <div class="choices" id="choices"></div>
+  </section>
+
+  <section id="result" hidden>
+    <h2 id="resultTitle" tabindex="-1"></h2>
+    <p class="lead" id="resultLine"></p>
+    <div class="actions" id="resultActions"></div>
+    <div id="missed"></div>
+  </section>
+</main>
+<script src="src/algebra.js"></script>
+<script src="src/steps.js"></script>
+<script src="src/drills.js"></script>
+<script src="src/dom.js"></script>
+<script src="src/effects.js"></script>
+<script src="src/fall.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>

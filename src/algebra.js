@@ -1,0 +1,130 @@
+/* Polynomials with rational coefficients: parse, compare, and check the written form.
+ * No DOM here, so Node can test it. Later topics (expansion, factoring) reuse parse() and equal();
+ * only the form check differs per topic, because "2x+3x" equals "5x" but is not an answer. */
+(function (root, factory) {
+  const ns = factory();
+  if (typeof module === 'object' && module.exports) module.exports = ns;
+  else root.Algebra = ns;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+  function rat(n, d = 1) {
+    if (d === 0) throw new Error('zero denominator');
+    const g = gcd(n, d) || 1, s = d < 0 ? -1 : 1;
+    return { n: s * n / g, d: s * d / g };
+  }
+
+  // A polynomial is a Map: monomial key ('' for constants, 'x', 'x^2', 'xy^2') → non-zero rational.
+  const keyOf = (pows) => Object.keys(pows).filter((v) => pows[v]).sort().map((v) => v + (pows[v] > 1 ? '^' + pows[v] : '')).join('');
+  function powsOf(key) {
+    const p = {};
+    for (const m of key.matchAll(/([a-z])(?:\^(\d+))?/g)) p[m[1]] = Number(m[2] || 1);
+    return p;
+  }
+  function addTo(p, key, c) {
+    const o = p.get(key) || rat(0), r = rat(o.n * c.d + c.n * o.d, o.d * c.d);
+    if (r.n === 0) p.delete(key); else p.set(key, r);
+  }
+  function add(a, b, sign = 1) {
+    const r = new Map(a);
+    for (const [k, c] of b) addTo(r, k, rat(sign * c.n, c.d));
+    return r;
+  }
+  function mul(a, b) {
+    const r = new Map();
+    for (const [k1, c1] of a) for (const [k2, c2] of b) {
+      const p = powsOf(k1);
+      for (const [v, e] of Object.entries(powsOf(k2))) p[v] = (p[v] || 0) + e;
+      addTo(r, keyOf(p), rat(c1.n * c2.n, c1.d * c2.d));
+    }
+    return r;
+  }
+  function equal(a, b) {
+    if (a.size !== b.size) return false;
+    for (const [k, c] of a) { const o = b.get(k); if (!o || o.n !== c.n || o.d !== c.d) return false; }
+    return true;
+  }
+  const degree = (p) => Math.max(0, ...[...p.keys()].map((k) => Object.values(powsOf(k)).reduce((s, e) => s + e, 0)));
+
+  // Full-width characters and the typographic minus come from Japanese keyboards and pasted text.
+  const normalize = (s) => String(s).normalize('NFKC').replace(/[−–ー]/g, '-').replace(/×/g, '*').replace(/÷/g, '/').replace(/\s+/g, '').toLowerCase();
+
+  /* parse(text) → polynomial; throws on anything unreadable. "2/3x" is (2/3)x, as written by hand. */
+  function parse(text) {
+    const s = normalize(text);
+    let i = 0;
+    const fail = () => { throw new Error('unreadable at ' + i); };
+    const int = () => { const m = /^\d{1,6}/.exec(s.slice(i)); if (!m) fail(); i += m[0].length; return Number(m[0]); };
+    function atom() {
+      if (s[i] === '(') { i++; const p = expr(); if (s[i] !== ')') fail(); i++; return p; }
+      if (/[a-z]/.test(s[i] || '')) return new Map([[s[i++], rat(1)]]);
+      const n = int(); return n ? new Map([['', rat(n)]]) : new Map();
+    }
+    function factor() {
+      const p = atom();
+      if (s[i] !== '^') return p;
+      i++;
+      const e = int(); if (e > 9) fail();
+      let r = new Map([['', rat(1)]]);
+      for (let k = 0; k < e; k++) r = mul(r, p);
+      return r;
+    }
+    function term() {
+      let p = factor();
+      while (i < s.length && !/[+\-)]/.test(s[i])) {
+        if (s[i] === '/') { i++; const q = factor(), d = q.get(''); if (q.size !== 1 || !d) fail(); p = mul(p, new Map([['', rat(d.d, d.n)]])); }
+        else { if (s[i] === '*') i++; p = mul(p, factor()); }
+      }
+      return p;
+    }
+    function expr() {
+      let sign = 1;
+      if (s[i] === '+' || s[i] === '-') sign = s[i++] === '-' ? -1 : 1;
+      let p = add(new Map(), term(), sign);
+      while (s[i] === '+' || s[i] === '-') { sign = s[i++] === '-' ? -1 : 1; p = add(p, term(), sign); }
+      return p;
+    }
+    const p = expr();
+    if (i < s.length) fail();
+    return p;
+  }
+
+  /* format(poly) → text: higher degree first, then alphabetical, constants last. */
+  function format(p) {
+    if (!p.size) return '0';
+    const deg = (k) => Object.values(powsOf(k)).reduce((s, e) => s + e, 0);
+    return [...p].sort(([a], [b]) => deg(b) - deg(a) || (a < b ? -1 : 1)).map(([k, c], i) => {
+      const n = Math.abs(c.n), size = c.d > 1 ? `${n}/${c.d}` : (n === 1 && k ? '' : String(n));
+      return (c.n < 0 ? '-' : i ? '+' : '') + size + k;
+    }).join('');
+  }
+
+  /* expandedIssue(text) → null when the text is a finished sum of terms, else why it is not:
+   * 'like' (like terms left), 'one' (1x), 'zero' (+0), 'fraction' (2/4), 'form' (anything else).
+   * The text must already be readable by parse(). */
+  function expandedIssue(text) {
+    const s = normalize(text);
+    if (s === '0') return null;
+    if (!/^-?[^+\-]+([+\-][^+\-]+)*$/.test(s)) return 'form';
+    const seen = new Set();
+    for (const t of s.replace(/^-/, '').split(/[+\-]/)) {
+      const m = /^(\d+)?(?:\/(\d+))?((?:[a-z](?:\^\d+)?)*)(?:\/(\d+))?$/.exec(t);
+      // A denominator goes after the number (2/3x) or after the letters (2x/3)
+      if (!m || (m[2] && (!m[1] || m[4])) || (m[4] && !m[3])) return 'form';
+      const den = m[2] || m[4];
+      const letters = [...m[3].matchAll(/([a-z])(?:\^(\d+))?/g)];
+      if (new Set(letters.map((l) => l[1])).size !== letters.length || letters.some((l) => l[2] && Number(l[2]) < 2)) return 'form';
+      if (m[1] && Number(m[1]) === 0) return 'zero';
+      if (m[1] && m[1][0] === '0') return 'form';
+      if (den && (Number(den) === 1 || gcd(Number(m[1] || 1), Number(den)) > 1)) return 'fraction';
+      if (m[1] === '1' && !m[2] && m[3]) return 'one';
+      const k = keyOf(powsOf(m[3]));
+      if (seen.has(k)) return 'like';
+      seen.add(k);
+    }
+    return null;
+  }
+
+  return { rat, gcd, parse, equal, add, mul, degree, format, normalize, expandedIssue };
+});

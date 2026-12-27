@@ -1,0 +1,89 @@
+/* dojo-shared ui — menu.css (since ui 0.3.0; the inside of the ⚙ since 0.5.0)
+ * The look of DojoUI.menu (menu.js). An app sets the variables from its own colour tokens, e.g.
+ *   :root { --dojo-menu-bg: var(--sheet); --dojo-menu-line: var(--rule); --dojo-menu-ink: var(--ink);
+ *           --dojo-menu-sub: var(--ink-2); --dojo-menu-soft: var(--soft); --dojo-menu-accent: var(--accent);
+ *           --dojo-menu-accent-ink: var(--on-accent); }   (the text on a chosen button; default: --dojo-menu-bg)
+ * The button itself is styled by the app (its own button class), so it matches the app's other buttons.
+ * The ⚙ button also takes .dojo-gear (ui 0.7.0, QUEUE T113): a square as tall as the app's other top buttons
+ * (the app sets --dojo-gear-size) with a 20px gear SVG (<span class="dojo-ico" data-ico="gear">) and no text.
+ */
+.dojo-menu { position: relative; display: inline-flex; }
+.dojo-menu > .dojo-pop {
+  display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 40;
+  min-width: 14em; box-sizing: border-box;
+  /* as wide as its rows (an absolute box would shrink to the button's width), but inside the screen */
+  width: max-content; max-width: calc(100vw - 24px); flex-direction: column; gap: 8px; padding: 10px 12px;
+  background: var(--dojo-menu-bg, Canvas); color: var(--dojo-menu-ink, CanvasText);
+  border: 1px solid var(--dojo-menu-line, #8886); border-radius: 10px;
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .35);
+  font-size: 13.5px; line-height: 1.45; text-align: left;
+}
+.dojo-menu.is-open > .dojo-pop { display: flex; }
+.dojo-menu.dojo-menu-right > .dojo-pop { left: auto; right: 0; }
+/* a heading inside a pop */
+.dojo-pop h3, .dojo-pop .dojo-head { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--dojo-menu-sub, GrayText); }
+/* a labelled control on one line: <label class="dojo-row">配色 <select>…</select></label> */
+.dojo-pop .dojo-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--dojo-menu-sub, GrayText); }
+.dojo-pop .dojo-row > select, .dojo-pop .dojo-row > input { color: var(--dojo-menu-ink, CanvasText); }
+/* an item that does something: <button class="dojo-opt">コピー<small>説明</small></button> */
+.dojo-pop .dojo-opt { all: unset; box-sizing: border-box; cursor: pointer; padding: 5px 8px; border-radius: 6px; color: var(--dojo-menu-ink, CanvasText); }
+.dojo-pop .dojo-opt small { display: block; color: var(--dojo-menu-sub, GrayText); font-size: 11px; }
+.dojo-pop .dojo-opt:hover, .dojo-pop .dojo-opt:focus-visible, .dojo-pop .dojo-opt[aria-pressed="true"] { background: var(--dojo-menu-soft, #8882); }
+.dojo-pop .dojo-opt:focus-visible { outline: 2px solid var(--dojo-menu-accent, Highlight); outline-offset: -2px; }
+.dojo-pop .dojo-opt[aria-pressed="true"] { font-weight: 700; }
+.dojo-pop .dojo-opt[hidden] { display: none; }
+
+/* ---- the inside of the ⚙ (ui 0.5.0, QUEUE T108): Phrasing Dojo's form ---- */
+/* a headed section; sections after the first are set off by a rule */
+.dojo-pop .dojo-sec { display: flex; flex-direction: column; gap: 8px; }
+.dojo-pop .dojo-sec + .dojo-sec { border-top: 1px solid var(--dojo-menu-line, #8886); padding-top: 10px; }
+/* a row's label, with its icon (D83: the globe for the language, ◐ for the theme) */
+.dojo-pop .dojo-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--dojo-menu-sub, GrayText); }
+.dojo-ico { display: inline-flex; flex: none; width: 15px; height: 15px; }
+.dojo-ico > svg { width: 100%; height: 100%; }
+/* a few choices as buttons side by side; the chosen one is filled with the accent */
+.dojo-seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; border: 1px solid var(--dojo-menu-line, #8886); border-radius: 999px; padding: 2px; background: var(--dojo-menu-bg, Canvas); }
+.dojo-seg > button { all: unset; box-sizing: border-box; cursor: pointer; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; line-height: 1.4; white-space: nowrap; color: var(--dojo-menu-sub, GrayText); }
+.dojo-seg > button:hover { color: var(--dojo-menu-ink, CanvasText); }
+.dojo-seg > button[aria-pressed="true"], .dojo-seg > button[aria-selected="true"] { background: var(--dojo-menu-accent, Highlight); color: var(--dojo-menu-accent-ink, var(--dojo-menu-bg, Canvas)); }
+.dojo-seg > button:focus-visible { outline: 2px solid var(--dojo-menu-accent, Highlight); outline-offset: 1px; }
+.dojo-seg > button:disabled { opacity: .35; cursor: not-allowed; }
+.dojo-pop .dojo-row > select { font: inherit; font-size: 12.5px; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--dojo-menu-line, #8886); background: var(--dojo-menu-bg, Canvas); }
+/* narrow screens: a row's choices wrap under its label */
+@media (max-width: 520px) { .dojo-pop .dojo-row { flex-wrap: wrap; gap: 6px 12px; } }
+
+/* ---- the ⚙ button (ui 0.7.0, QUEUE T113) ----
+ * The doubled class outweighs an app's own two-class button rule (.btn.icon) whichever file loads last. */
+.dojo-gear.dojo-gear {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box;
+  width: var(--dojo-gear-size, 36px); height: var(--dojo-gear-size, 36px); min-width: 0; min-height: 0;
+  padding: 0; line-height: 1;
+}
+.dojo-gear > .dojo-ico { width: var(--dojo-gear-icon, 20px); height: var(--dojo-gear-icon, 20px); }
+
+/* ---- folding sections (ui 0.11.0, QUEUE T147): DojoUI.menu.fold() makes a heading (or a fieldset's legend) a button ---- */
+.dojo-pop :is(.dojo-head, legend) > .dojo-fold {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  width: 100%; gap: 8px; padding: 2px 0; border-radius: 4px; font: inherit; letter-spacing: inherit; color: inherit;
+}
+.dojo-pop :is(.dojo-head, legend) > .dojo-fold:hover { color: var(--dojo-menu-ink, CanvasText); }
+.dojo-pop :is(.dojo-head, legend) > .dojo-fold:focus-visible { outline: 2px solid var(--dojo-menu-accent, Highlight); outline-offset: 1px; }
+/* the chevron points down when open, right when folded; drawn with borders so every OS shows the same shape */
+.dojo-pop :is(.dojo-head, legend) > .dojo-fold::after {
+  content: ""; flex: none; width: 6px; height: 6px; margin: 0 3px 2px 0;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); transition: transform .12s;
+}
+.dojo-pop :is(.dojo-head, legend) > .dojo-fold[aria-expanded="false"]::after { transform: rotate(-45deg); margin: 0 4px 0 0; }
+.dojo-pop .dojo-sec.is-folded > :not(.dojo-head):not(legend) { display: none; }
+@media (prefers-reduced-motion: reduce) { .dojo-pop :is(.dojo-head, legend) > .dojo-fold::after { transition: none; } }
+
+/* ---- tabs (ui 0.13.0, QUEUE T167): DojoUI.menu.tabs() puts a .dojo-tabs row before the panels ---- */
+/* one fixed width whichever tab is shown (the Swift app's popover is 400pt wide); the app may set --dojo-tabs-width.
+ * Not max-content: a long note in one panel would widen the pop, and it would jump when the tab changes. */
+.dojo-menu > .dojo-pop.has-tabs { width: min(var(--dojo-tabs-width, 24em), calc(100vw - 24px)); }
+.dojo-pop .dojo-tabs { display: flex; flex-wrap: nowrap; width: 100%; }
+.dojo-pop .dojo-tabs > button { flex: 1 1 auto; text-align: center; }
+.dojo-pop .dojo-tabpanel { display: flex; flex-direction: column; gap: 8px; }
+.dojo-pop .dojo-tabpanel[hidden] { display: none; }
+/* narrow screens: three tab names must still fit on one line */
+@media (max-width: 520px) { .dojo-pop .dojo-tabs > button { padding: 4px 6px; } }
