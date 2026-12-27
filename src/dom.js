@@ -21,6 +21,12 @@ window.Dom = (function () {
     function run(to, i, end) {
       const start = i;
       while (i < end) {
+        // ÷(1/4): the brackets keep the text unambiguous; a stacked fraction does not need them
+        if (caretAt < 0 && /^\(\d+\/\d+\)/.test(text.slice(i, end))) {
+          const stop = text.indexOf(')', i);
+          to.append(sign('(')); run(to, i + 1, stop); to.append(sign(')')); i = stop + 1;
+          continue;
+        }
         const fr = FRAC.exec(text.slice(i, end));
         if (fr) {
           const f = el('span', 'frac'), top = el('span', 'num'), low = el('span', 'den'), slash = i + fr[1].length;
@@ -32,7 +38,7 @@ window.Dom = (function () {
         const ch = text[i];
         if (ch === '^') { const sup = el('sup'); to.append(sign('^'), sup); i = digits(sup, i + 1, end); continue; }
         if (ch === '√') { const r = el('span', 'root'), under = el('span', 'under'); r.append('√', under); to.append(r); i = digits(under, i + 1, end); continue; }
-        if ('+-×÷='.includes(ch)) to.append(el('span', i > start && !'(=,×÷'.includes(text[i - 1]) ? 'op' : '', ch === '-' ? '−' : ch));
+        if ('+-×÷=:'.includes(ch)) to.append(el('span', i > start && !'(=,×÷:'.includes(text[i - 1]) ? 'op' : '', ch === '-' ? '−' : ch));
         else if (ch === ',') to.append('、');
         else to.append(/[a-z]/.test(ch) ? el('i', '', ch) : ch);
         i++;
@@ -56,6 +62,9 @@ window.Dom = (function () {
   }
 
 
+  // The answer to an equation is shown as x=3, though only 3 is chosen or typed
+  const answerText = (p, t) => (p.unknown ? p.unknown + '=' : '') + t;
+
   // A whole question: "x = −3 のとき" above the expression when values are given
   function problem(p) {
     const box = el('span', 'question');
@@ -72,7 +81,7 @@ window.Dom = (function () {
       if (e.say) dl.append(el('dt', '', e.name), el('dd', 'say', e.say));
       else { const dd = row(e.name, e.from); if (e.to && e.to !== e.from) dd.append(el('span', 'math eq', '='), math(e.to)); }
     }
-    row('答え', p.answer, 'final');
+    row('答え', answerText(p, p.answer), 'final');
     return dl;
   }
   function note(r) {
@@ -86,5 +95,5 @@ window.Dom = (function () {
     b.addEventListener('click', act);
     return b;
   }
-  return { el, renderMath, math, problem, drawMaru, work, note, button };
+  return { el, renderMath, math, problem, answerText, drawMaru, work, note, button };
 })();

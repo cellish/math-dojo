@@ -85,6 +85,8 @@
       if (s[i] === '(') { i++; const p = expr(); if (s[i] !== ')') fail(); i++; return p; }
       if (/[a-z]/.test(s[i] || '')) return new Map([[s[i++], rat(1)]]);
       if (s[i] === '√') { i++; const n = int(), r = root(n); return n ? new Map([[r.in > 1 ? '√' + r.in : '', rat(r.out)]]) : new Map(); }
+      const dec = /^(\d{1,6})\.(\d{1,4})/.exec(s.slice(i));
+      if (dec) { i += dec[0].length; const d = 10 ** dec[2].length, n = Number(dec[1]) * d + Number(dec[2]); return n ? new Map([['', rat(n, d)]]) : new Map(); }
       const n = int(); return n ? new Map([['', rat(n)]]) : new Map();
     }
     function factor() {
@@ -195,5 +197,19 @@
     return brackets ? null : 'form';
   }
 
-  return { rat, gcd, factoredIssue, root, parse, equal, add, mul, degree, format, normalize, expandedIssue };
+  /* primeIssue(text) → null for a product of prime powers, else 'composite' (8×3^2) or 'repeat' (2×2×3). */
+  function primeIssue(text) {
+    const seen = new Set();
+    for (const f of normalize(text).split('*')) {
+      const m = /^(\d+)(?:\^(\d+))?$/.exec(f), n = m && Number(m[1]);
+      if (!m) return 'form';
+      if (n < 2) return 'form';
+      for (let k = 2; k * k <= n; k++) if (n % k === 0) return 'composite';
+      if (seen.has(n) || Number(m[2]) === 1) return 'repeat';
+      seen.add(n);
+    }
+    return null;
+  }
+
+  return { rat, gcd, factoredIssue, primeIssue, root, parse, equal, add, mul, degree, format, normalize, expandedIssue };
 });

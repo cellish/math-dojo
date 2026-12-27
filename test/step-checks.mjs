@@ -12,9 +12,16 @@ function value(text, at) {
   const nums = { ...at }, caps = [];
   // Each root becomes a capital letter standing for its value
   const t = text.replace(/√(\d+)/g, (_, n) => { const L = String.fromCharCode(65 + caps.length); caps.push(L); nums[L] = Math.sqrt(Number(n)); return L; });
-  const js = t.replace(/×/g, '*').replace(/÷/g, '/').replace(/(\([^()]*\)|[A-Za-z]|\d+)\^2/g, '($1*$1)')
-    .replace(/([\dA-Za-z)])(?=[A-Za-z(])/g, '$1*').replace(/\(([^()]*)\)\*\(\1\)/g, '(($1)*($1))').replace(/[A-Za-z]/g, (v) => `(${nums[v]})`);
+  const js = t.replace(/×/g, '*').replace(/÷/g, '/').replace(/(\([^()]*\)|[A-Za-z]|\d+)\^(\d)/g, (_, b, e) => '(' + Array(Number(e)).fill(b).join('*') + ')')
+    .replace(/([\dA-Za-z)])(?=[A-Za-z(])/g, '$1*').replace(/[A-Za-z]/g, (v) => `(${nums[v]})`);
   return Function(`return (${js})`)();
+}
+
+// Both sides of an equation (or the two products of a proportion) agree when x is the given number
+function holds(text, x) {
+  const at = { x };
+  const r = /^(.*):(.*)=(.*):(.*)$/.exec(text), [l, m] = r ? [`(${r[1]})×(${r[4]})`, `(${r[2]})×(${r[3]})`] : text.split('=');
+  return Math.abs(value(l, at) - value(m, at)) < 1e-9;
 }
 
 const isLike = (s) => s.id.startsWith('like-');
@@ -43,12 +50,14 @@ export function checkSteps(phases) {
       for (let i = 0; i < 2000; i++) {
         const p = D.makeProblem(step, rng), at = { x: 1.37, y: -2.11, a: 0.83 };
         for (const m of (p.given || '').matchAll(/([a-z])=(-?\d+)/g)) at[m[1]] = Number(m[2]);
-        assert.ok(Math.abs(value(p.text, at) - value(p.answer, at)) < 1e-9, `${p.given} ${p.text} → ${p.answer}`);
+        if (p.judge === 'solve') assert.ok(holds(p.text, value(p.answer, {})), `${p.text} → ${p.answer}`);
+        else assert.ok(Math.abs(value(p.text, at) - value(p.answer, at)) < 1e-9, `${p.given} ${p.text} → ${p.answer}`);
         assert.equal(D.check(p, p.answer).status, 'correct', `${p.text} → ${p.answer}`);
         // (x÷5 typed as it is reads as x/5, which is the answer)
-        if (!p.given && step.id !== 'write-div') assert.equal(D.check(p, p.text).status, 'unfinished', p.text);
+        if (!p.given && !p.unknown && step.id !== 'write-div') assert.equal(D.check(p, p.text).status, 'unfinished', p.text);
         // every line of the worked answer is true as well
-        for (const w of p.work) if (w.from) assert.ok(Math.abs(value(w.from, at) - (w.to ? value(w.to, at) : value(p.answer, at))) < 1e-9, `${p.text}: ${w.from} = ${w.to || p.answer}`);
+        for (const w of p.work) if (w.from && w.from.includes('=')) assert.ok(holds(w.from, value(p.answer, {})), `${p.text}: ${w.from}`);
+          else if (w.from) assert.ok(Math.abs(value(w.from, at) - (w.to ? value(w.to, at) : value(p.answer, at))) < 1e-9, `${p.text}: ${w.from} = ${w.to || p.answer}`);
       }
     });
   }
@@ -58,8 +67,9 @@ export function checkSteps(phases) {
       for (let i = 0; i < 2000; i++) {
         const p = D.makeProblem(step, rng), list = D.choices(p, rng);
         assert.equal(list.length, 4);
-        for (let a = 0; a < 4; a++) for (let b = 0; b < a; b++) assert.ok(!eq(list[a], list[b]) || (p.factor && [list[a], list[b]].some((s) => A.factoredIssue(s))), `${p.text}: ${list}`);
-        if (!p.factor) assert.deepEqual(list.map((s) => A.expandedIssue(s)), [null, null, null, null]);
+        for (let a = 0; a < 4; a++) for (let b = 0; b < a; b++) assert.ok(!eq(list[a], list[b]) || (p.judge && [list[a], list[b]].some((s) => D.issueOf(p, s))), `${p.text}: ${list}`);
+        if (!p.judge || p.judge === 'solve') assert.deepEqual(list.map((s) => A.expandedIssue(s)), [null, null, null, null]);
+        if (p.judge === 'solve') assert.equal(list.filter((s) => holds(p.text, value(s, {}))).length, 1, `${p.text}: ${list}`);
         const st = list.map((s) => D.check(p, s));
         assert.equal(st.filter((r) => r.status === 'correct').length, 1, `${p.text}: ${list}`);
         assert.ok(st.every((r) => r.status === 'correct' || r.message));

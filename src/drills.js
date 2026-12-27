@@ -1,10 +1,10 @@
 /* Problems and marking for each step. No DOM, no Math.random: the caller passes the random function,
  * so a test (or a daily drill later) can repeat the same problems from a seed. */
 (function (root, factory) {
-  const ns = factory(typeof module === 'object' && module.exports ? require('./algebra.js') : root.Algebra, typeof module === 'object' && module.exports ? require('./steps.js') : root.Steps, typeof module === 'object' && module.exports ? require('./steps-h1.js') : root.StepsH1, typeof module === 'object' && module.exports ? require('./steps-factor.js') : root.StepsFactor);
+  const ns = factory(typeof module === 'object' && module.exports ? require('./algebra.js') : root.Algebra, typeof module === 'object' && module.exports ? require('./steps.js') : root.Steps, typeof module === 'object' && module.exports ? require('./steps-h1.js') : root.StepsH1, typeof module === 'object' && module.exports ? require('./steps-factor.js') : root.StepsFactor, typeof module === 'object' && module.exports ? require('./steps-num.js') : root.StepsNum);
   if (typeof module === 'object' && module.exports) module.exports = ns;
   else root.Drills = ns;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (A, S, H, F) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (A, S, H, F, N) {
   'use strict';
 
   function seeded(seed) {   // mulberry32
@@ -50,8 +50,8 @@
       make(rng) { return shuffle(rng, ['x', 'x', 'y', 'y']).map((k) => ({ c: nonzero(rng, 9), v: k })); } },
   ];
 
-  const PHASES = S.PHASES.map((ph) => ({ ...ph, course: 'j1', steps: ph.id === 'like' ? LIKE : ph.steps })).concat(H.PHASES[0], F.PHASE, H.PHASES.slice(1));
-  const COURSES = [{ id: 'j1', title: '中1 文字式' }, { id: 'h1', title: '中3・高1 展開・因数分解・平方根' }];
+  const PHASES = [N.NUM, ...S.PHASES, N.EQ].map((ph) => ({ ...ph, course: 'j1', steps: ph.id === 'like' ? LIKE : ph.steps })).concat(H.PHASES[0], F.PHASE, H.PHASES.slice(1));
+  const COURSES = [{ id: 'j1', title: '中1' }, { id: 'h1', title: '中3・高1' }];
   const STEPS = PHASES.flatMap((ph) => ph.steps);
 
   // A problem from steps.js is usable when nothing vanished, its fractions are in lowest terms and three
@@ -66,19 +66,23 @@
       const p = A.parse(s.t);
       if (!A.equal(p, right) && !polys.some((k) => A.equal(k, p))) { kept.push(s); polys.push(p); }
     }
-    return kept.length < 3 ? null : { given: q.given, text: q.text, answer: q.answer, slips: kept, grid: q.grid, work: q.work };
+    return kept.length < 3 ? null : { judge: q.judge, ask: q.ask, unknown: q.unknown, given: q.given, text: q.text, answer: q.answer, slips: kept, grid: q.grid, work: q.work };
   }
 
-  // Factoring: keep the sets whose three choices are really wrong and all different. Equal values are allowed only
+  /* judge: how the form of an answer is judged. 'factor' and 'prime' want a finished product; 'solve' wants the value of the
+   * unknown; without one, a finished sum. */
+  const issueOf = (p, text) => (p.judge === 'factor' ? A.factoredIssue(text) : p.judge === 'prime' ? A.primeIssue(text) : A.expandedIssue(text));
+
+  // Products: keep the sets whose three choices are really wrong and all different. Equal values are allowed only
   // for a choice that is not finished.
   function usableSets(q) {
     const right = A.parse(q.answer);
     const sets = q.sets.filter((set) => {
       const ps = set.map((s) => A.parse(s.t));
-      return set.every((s, i) => (!A.equal(ps[i], right) || A.factoredIssue(s.t)) && set.every((t, j) => i === j || !A.equal(ps[i], ps[j])));
+      return set.every((s, i) => (!A.equal(ps[i], right) || issueOf(q, s.t)) && set.every((t, j) => i === j || !A.equal(ps[i], ps[j])));
     });
     if (!sets.length) return null;
-    return { factor: true, text: q.text, answer: q.answer, sets, slips: sets.flat().filter((s) => !A.equal(A.parse(s.t), right)), work: q.work };
+    return { judge: q.judge, ask: q.ask, text: q.text, answer: q.answer, sets, slips: sets.flat().filter((s) => !A.equal(A.parse(s.t), right)), work: q.work };
   }
 
   function makeProblem(step, rng) {
@@ -187,6 +191,12 @@
     form: '値は合っています。数や文字を前に出し、余分な記号のない積の形にしましょう。',
   };
 
+  const PRIME_ISSUE = {
+    composite: '値は合っています。まだ素数の積になっていません。',
+    repeat: '値は合っています。同じ素数の積は、累乗の形で書きます。',
+    form: '値は合っています。素数だけの積の形にしましょう。',
+  };
+
   // Guess the slip, most specific first. `kind` is saved with the record, so never rename one.
   function diagnose(p, got) {
     if (p.slips) {
@@ -196,7 +206,8 @@
         const { keys, a, b, as, bs } = p.grid;
         s = at(as.filter((k) => k.c !== a), keys[0]) || at(bs.filter((k) => k.c !== b), keys[1]) || s;
       }
-      return s ? { kind: s.kind, message: s.m } : { kind: 'calc', message: p.factor ? '展開して、もとの式にもどるか確かめましょう。' : '計算を見直しましょう。符号と係数を、1つずつ確かめます。' };
+      if (!s && p.judge === 'solve') return { kind: 'calc', message: '答えをもとの式の x に代入して、左右が等しくなるか確かめましょう。' };
+      return s ? { kind: s.kind, message: s.m } : { kind: 'calc', message: p.judge === 'factor' ? '展開して、もとの式にもどるか確かめましょう。' : '計算を見直しましょう。符号と係数を、1つずつ確かめます。' };
     }
     const right = A.parse(p.answer);
     const flipped = p.terms.findIndex((t, i) => A.equal(got, A.parse(textOf(p.terms.map((u, j) => (j === i ? { c: -u.c, v: u.v } : u))))));
@@ -218,12 +229,13 @@
   function check(p, text) {
     let got;
     try { got = A.parse(text); } catch (e) { return { status: 'unreadable', message: '式として読めません。記号の続きや、書きかけの所がないか見てください。' }; }
+    if (p.unknown && A.degree(got) > 0) return { status: 'unreadable', message: `${p.unknown} の値を、数だけで答えます。` };
     if (!A.equal(got, A.parse(p.answer))) return Object.assign({ status: 'wrong' }, diagnose(p, got));
-    const issue = p.factor ? A.factoredIssue(text) : A.expandedIssue(text), say = p.factor ? FACTOR_ISSUE : ISSUE;
+    const issue = issueOf(p, text), say = p.judge === 'factor' ? FACTOR_ISSUE : p.judge === 'prime' ? PRIME_ISSUE : ISSUE;
     return issue ? { status: 'unfinished', kind: issue, message: say[issue] } : { status: 'correct' };
   }
 
   const rank = (right, total) => (right === total ? 'S' : right >= total * 0.8 ? 'A' : right >= total * 0.6 ? 'B' : 'C');
 
-  return { COURSES, PHASES, STEPS, seeded, makeProblem, makeSet, explain, choices, check, rank };
+  return { COURSES, PHASES, STEPS, seeded, makeProblem, makeSet, explain, issueOf, choices, check, rank };
 });

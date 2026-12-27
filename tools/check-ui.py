@@ -131,13 +131,19 @@ with sync_playwright() as pw:
             assert pg.evaluate("document.documentElement.dataset.theme") == 'dark'
         if 'steps' in parts:
             # ---- every step: one right, one wrong (the longest explanation must fit) ----
-            SOLVE_ANY = '''(right) => { const q = document.querySelector('.block.active:not(.hit)');
-              const parts = [...q.querySelectorAll('.math')].map((m) => Algebra.normalize(m.textContent.replace(/、/g, ',')));
+            SOLVE_ANY = '''(right) => { const q = document.querySelector('.block.active:not(.hit)'), judge = q.dataset.judge;
+              const parts = [...q.querySelectorAll('.math')].map((m) => m.textContent.replace(/、/g, ',').replace(/−/g, '-'));
               let text = parts.pop();
               for (const m of (parts[0] || '').matchAll(/([a-z])=(-?\\d+)/g)) text = text.replaceAll(m[1], `(${m[2]})`);
-              const a = Algebra.parse(text);
-              const factor = [...document.querySelectorAll('.choice .math')].every((c) => /\\(/.test(c.textContent)) && !/√/.test(text);
-              return 1 + [...document.querySelectorAll('.choice .math')].findIndex((c) => (Algebra.equal(a, Algebra.parse(c.textContent)) && !(factor && Algebra.factoredIssue(c.textContent))) === right); }'''
+              const ok = (t) => {
+                if (judge === 'solve') {
+                  const put = (e) => Algebra.parse(e.replaceAll('x', `(${t.replace('x=', '')})`)), r = /^(.*):(.*)=(.*):(.*)$/.exec(text);
+                  const [l, m] = r ? [Algebra.mul(put(r[1]), put(r[4])), Algebra.mul(put(r[2]), put(r[3]))] : text.split('=').map(put);
+                  return Algebra.equal(l, m);
+                }
+                return Algebra.equal(Algebra.parse(text), Algebra.parse(t)) && !(judge && Drills.issueOf({ judge }, t));
+              };
+              return 1 + [...document.querySelectorAll('.choice .math')].findIndex((c) => ok(c.textContent.replace(/−/g, '-')) === right); }'''
             pg.click('#speed [data-v=wait]')
             for step in pg.evaluate('Drills.STEPS.map((s) => s.id)'):
                 pg.click('#course [data-v=%s]' % pg.evaluate('(id) => Drills.PHASES.find((p) => p.steps.some((s) => s.id === id)).course', step))
@@ -155,15 +161,31 @@ with sync_playwright() as pw:
             # width of every choice over many problems, not just the ones that happened to come up
             pg.click('[data-step=expand-three]')
             wide = pg.evaluate('''() => { const c = document.querySelector('.choice'), m = c.querySelector('.math'), bad = new Set(), rng = Drills.seeded(9);
-              for (const st of Drills.STEPS) for (let i = 0; i < 60; i++) for (const t of Drills.choices(Drills.makeProblem(st, rng), rng)) {
-                c.className = 'choice' + Fall.sizeOf(t); Dom.renderMath(m, t);
-                if (m.getBoundingClientRect().width > c.clientWidth - 8) bad.add(st.id + ' ' + t); }
+              for (const st of Drills.STEPS) for (let i = 0; i < 60; i++) { const p = Drills.makeProblem(st, rng); for (const t of Drills.choices(p, rng)) {
+                c.className = 'choice' + Fall.sizeOf(t); Dom.renderMath(m, Dom.answerText(p, t));
+                if (m.getBoundingClientRect().width > c.clientWidth - 8) bad.add(st.id + ' ' + t); } }
               return [...bad]; }''')
             assert not wide, wide[:8]
             pg.click('#quit')
             shot('g-home-h1')
             # writing with roots: the keypad and the r key
-            pg.click('#mode [data-v=write]'); pg.click('[data-step=root-conj]')
+            pg.click('#mode [data-v=write]')
+            pg.click('#course [data-v=j1]'); shot('g-home-j1')
+            pg.click('[data-step=eq-frac]'); assert pg.inner_text('#eqsign') == 'x=', pg.inner_text('#eqsign')
+            pg.keyboard.type('x'); pg.keyboard.press('Enter'); assert '数だけ' in pg.inner_text('#feedback'); shot('g-write-eq'); assert fits(); pg.click('#quit')
+            pg.click('[data-step=num-prime]'); n = int(pg.inner_text('#problem')); f, k = [], 2
+            while n > 1:
+                e = 0
+                while n % k == 0: n //= k; e += 1
+                if e: f.append(f'{k}^{e}' if e > 1 else str(k))
+                k += 1
+            base, _, e = f[0].partition('^')
+            pg.keyboard.type(base)
+            if e: pg.click('#pad [aria-label="累乗"]'); pg.keyboard.type(e)   # a tablet has no ^ key
+            pg.click('#pad button:has-text("×")'); pg.keyboard.type('*'.join(f[1:])); shot('g-write-prime')
+            pg.keyboard.press('Enter'); assert '正解' in pg.inner_text('#feedback'), f
+            pg.click('#quit')
+            pg.click('#course [data-v=h1]'); pg.click('[data-step=root-conj]')
             ans = pg.evaluate("Algebra.format(Algebra.parse(document.querySelector('#problem').textContent))")
             pg.keyboard.type('('); pg.click('#pad button:has-text("√")'); pg.keyboard.type('5+r2)/3'); shot('g-write')
             assert pg.evaluate("document.getElementById('answer').textContent") == '(√5+√2)/3'

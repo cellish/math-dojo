@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>文字式道場</title>
+<title>数学道場</title>
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f6f4">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16211f">
 <link rel="icon" href="data:,">
@@ -35,7 +35,8 @@
 
 <main>
   <section id="home">
-    <h1>文字式道場</h1>
+    <h1>数学道場</h1>
+    <p class="tagline">計算を、短い問題でくり返し練習します。</p>
     <div class="modes"><div class="dojo-seg" id="course" role="group" aria-label="範囲"></div></div>
     <div class="modes">
       <div class="dojo-seg" id="mode" role="group" aria-label="答え方"><button type="button" data-v="fall">落ちてくる問題を4択で</button><button type="button" data-v="write">自分で書く</button></div>
@@ -50,7 +51,7 @@
       <p class="ask" id="ask">次の式を計算しなさい。</p>
       <p class="problem" id="problem"></p>
       <div class="answer-row">
-        <span class="math eqsign" aria-hidden="true">=</span>
+        <span class="math eqsign" id="eqsign" aria-hidden="true">=</span>
         <div class="answer math" id="answer" role="textbox" aria-readonly="true" aria-label="答え" tabindex="0"></div>
         <svg class="maru" id="maru" aria-hidden="true"><path pathLength="1"/></svg>
       </div>
@@ -75,6 +76,7 @@
 <script src="src/steps.js"></script>
 <script src="src/steps-h1.js"></script>
 <script src="src/steps-factor.js"></script>
+<script src="src/steps-num.js"></script>
 <script src="src/drills.js"></script>
 <script src="src/dom.js"></script>
 <script src="src/effects.js"></script>

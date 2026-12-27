@@ -48,6 +48,15 @@ test('因数分解が最後までできているか', () => {
   for (const [s, k] of Object.entries(bad)) assert.equal(A.factoredIssue(s), k, s);
 });
 
+test('小数・累乗の符号・素因数分解', () => {
+  assert.ok(eq('0.3x-1.25', '3x/10-5/4'));
+  assert.ok(eq('-2^3', '-8') && eq('(-2)^2', '4') && eq('-2^2', '-4') && eq('(-2/3)÷(-4/9)', '3/2'));
+  for (const t of ['2^3×3^2×5', '5×2^2', '7']) assert.equal(A.primeIssue(t), null, t);
+  for (const [t, k] of Object.entries({ '8×9': 'composite', '2×2×3': 'repeat', '2^3+1': 'form', '1×7': 'form' })) assert.equal(A.primeIssue(t), k, t);
+  const p = D.makeProblem(D.STEPS.find((s) => s.id === 'eq-one'), D.seeded(4));
+  assert.equal(D.check(p, 'x').status, 'unreadable');
+});
+
 test('÷ と分数の書き方', () => {
   assert.ok(eq('x÷(-5)', '-x/5'));
   assert.ok(eq('3×x÷5', '3/5x'));

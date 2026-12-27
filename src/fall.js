@@ -2,7 +2,7 @@
  * The next problem is already visible above, so a quick player can read ahead. */
 window.Fall = (function () {
   'use strict';
-  const { el, math, problem, drawMaru, work, note, button } = window.Dom;
+  const { el, math, problem, answerText, drawMaru, work, note, button } = window.Dom;
   const $ = (id) => document.getElementById(id);
 
   // sec: from the top to the line, for a step of weight 1. Time, not pixels, so every screen height is equally hard.
@@ -29,6 +29,7 @@ window.Fall = (function () {
 
     function spawn() {
       const p = o.list[born++], node = el('div', 'block'), text = problem(p);
+      node.dataset.judge = p.judge || '';
       node.append(text);
       stage.append(node);
       blocks.push({ p, node, text, at: 0 });
@@ -40,7 +41,7 @@ window.Fall = (function () {
       options = Drills.choices(b.p, Math.random);
       box.replaceChildren(...options.map((t, i) => {
         const c = button('', () => answer(i), 'choice' + sizeOf(t));
-        c.append(el('kbd', '', String(i + 1)), math(t));
+        c.append(el('kbd', '', String(i + 1)), math(answerText(b.p, t)));
         return c;
       }));
       o.onProgress(marks, marks.length, o.list.length);

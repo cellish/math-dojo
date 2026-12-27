@@ -1,4 +1,4 @@
-/* Factoring. Same contract as steps.js, but a problem has `factor: true` (the answer must be a finished product) and
+/* Factoring. Same contract as steps.js, but a problem has `judge: 'factor'` (the answer must be a finished product) and
  * `sets` in place of slips: each set is the three wrong choices shown together, made as 2×2 crossings where possible.
  * A wrong choice may have the right value and be unfinished, as 2(x^2-4): algebra.js factoredIssue() tells it apart. */
 (function (root, factory) {
@@ -44,7 +44,7 @@
         const F = (n, m, c) => `${n}x${br(m, 'x', c, w)}`;
         const LEFT = 'まだくくれます。係数の最大公約数と、共通の文字の両方をくくり出します。', BOTH = 'くくった数で、どちらの項もわります。';
         const S1 = slip(F(k, a, -b), 'sign', 'かっこの中の符号を見直しましょう。'), letter = (c) => `${k}(${write([a, 'x^2'], [c, xw])})`;
-        return { factor: true, text: write([k * a, 'x^2'], [k * b, xw]), answer: F(k, a, b),
+        return { judge: 'factor', text: write([k * a, 'x^2'], [k * b, xw]), answer: F(k, a, b),
           sets: [[slip(F('', k * a, k * b), 'common', LEFT), S1, slip(F('', k * a, -k * b), 'sign', BACK)], [slip(letter(b), 'common', LEFT), S1, slip(letter(-b), 'sign', BACK)],
             [S1, slip(F(k, a, k * b), 'partial', BOTH), slip(F(k, a, -k * b), 'partial', BOTH)]],
           work: [say('共通因数', `どちらの項も ${k}x でわれるので、${k}x でくくります。`)] };
@@ -53,7 +53,7 @@
       make(rng) {
         const v = pick(rng, this.letters), a = some(rng, 1, 9), b = some(rng, 1, 9), P = (c, d) => br(1, v, c) + br(1, v, d);
         if (Math.abs(a) === Math.abs(b)) return null;
-        return { factor: true, text: write([1, sq(v)], [a + b, v], [a * b, '']), answer: P(a, b), sets: twoNumbers(rng, a, b, P), work: [say('2つの数', find(a, b))] };
+        return { judge: 'factor', text: write([1, sq(v)], [a + b, v], [a * b, '']), answer: P(a, b), sets: twoNumbers(rng, a, b, P), work: [say('2つの数', find(a, b))] };
       } },
     { id: 'factor-square', title: '2乗の形', example: 'x^2-10x+25', letters: ['x', 'a'], weight: 1.4,
       make(rng) {
@@ -63,7 +63,7 @@
         const sets = [[SG, slip(P(m, 2 * n), 'double', '真ん中の項は、2つの項の積の2倍です。半分にして考えます。'), slip(P(m, -2 * n), 'double', '真ん中の項は、2つの項の積の2倍です。半分にして考えます。')],
           [SG, slip(P(m, N), 'square', HALF), slip(P(m, -N), 'square', HALF)]];
         if (m > 1) sets.push([SG, slip(P(m * m, n), 'square', LEAD), slip(P(m * m, -n), 'square', LEAD)]);
-        return { factor: true, text: write([m * m, sq(v)], [2 * m * n, v], [n * n, '']), answer: P(m, n), sets,
+        return { judge: 'factor', text: write([m * m, sq(v)], [2 * m * n, v], [n * n, '']), answer: P(m, n), sets,
           work: [work('公式の形にする', `${m > 1 ? `(${write([m, v])})^2` : sq(v)}+2×${write([m, v])}×${par(n)}+${par(n)}^2`)] };
       } },
     { id: 'factor-diff', title: '2乗の差', example: '9x^2-4', letters: ['x', 'y'], weight: 1.2,
@@ -74,7 +74,7 @@
         const bad = [slip(P(m, N), 'square', ROOT), slip(`${br(m, 'x', -N, w)}^2`, 'square', ROOT)];
         const sets = [[SQ, ...bad], [SQ, slip(`${br(m, 'x', n, w)}^2`, 'middle', '2乗の差は、和と差の積になります。'), slip(P(m, N), 'square', ROOT)]];
         if (m > 1) sets.push([slip(P(M, n), 'square', ROOT), slip(P(m, N), 'square', ROOT), slip(P(M, N), 'square', ROOT)]);
-        return { factor: true, text: write([M, 'x^2'], [-N, w && sq(w)]), answer: P(m, n), sets,
+        return { judge: 'factor', text: write([M, 'x^2'], [-N, w && sq(w)]), answer: P(m, n), sets,
           work: [work('2乗の差にする', `${m > 1 ? `(${m}x)^2` : 'x^2'}-${w ? `(${n}y)^2` : `${n}^2`}`)] };
       } },
     { id: 'factor-both', title: 'くくってから公式', example: '2x^2-4x-30', letters: ['x', 'a'], weight: 2,
@@ -85,7 +85,7 @@
         const LOST = 'くくり出した数も、答えに残します。', MORE = 'かっこの中を、さらに因数分解できます。', p = a + b, q = a * b;
         // For a difference of squares, flipping both signs changes nothing: the square is the likely slip there
         const [c, d] = form === 0 ? [-Math.abs(a), -Math.abs(a)] : [-a, -b], SG = slip(k + P(c, d), 'sign', BACK);
-        return { factor: true, text: write([k, sq(v)], [k * p, v], [k * q, '']), answer: k + P(a, b),
+        return { judge: 'factor', text: write([k, sq(v)], [k * p, v], [k * q, '']), answer: k + P(a, b),
           sets: [[slip(k + Q(p, q), 'more', MORE), SG, slip(k + Q(c + d, c * d), 'sign', BACK)], [slip(P(a, b), 'lost', LOST), SG, slip(P(c, d), 'lost', LOST)]],
           work: [work(`${k} でくくる`, k + Q(p, q)), form === 0 ? say('公式', '2乗の差なので、和と差の積にします。') : form === 1 ? say('公式', '2乗の形になります。') : say('2つの数', find(a, b))] };
       } },
@@ -95,7 +95,7 @@
         if (gcd(a, b) > 1 || gcd(c, d) > 1 || !mid || (a === c && b === d)) return null;
         const W = (m, n) => slip(P(m, n), 'cross', m * n === b * d ? `展開すると、${v} の項が ${minus(write([a * n + m * c, v]))} になります。` : `展開すると、数の項が ${minus(m * n)} になります。`);
         const swap = [W(-b, -d), W(d, b), W(-d, -b)];
-        return { factor: true, text: write([a * c, sq(v)], [mid, v], [b * d, '']), answer: P(b, d), sets: [swap, swap, [W(-b, -d), W(b, -d), W(-b, d)]],
+        return { judge: 'factor', text: write([a * c, sq(v)], [mid, v], [b * d, '']), answer: P(b, d), sets: [swap, swap, [W(-b, -d), W(b, -d), W(-b, d)]],
           work: [work('外側+内側', write([a * d, v], [b * c, v]), write([mid, v])), work('数の項', `${par(b)}×${par(d)}`, String(b * d))] };
       } },
     { id: 'factor-sub', title: '置きかえて因数分解する', example: '(x+y)^2-2(x+y)-15', letters: ['x', 'y'], weight: 2.2,
@@ -104,7 +104,7 @@
         if (a === b) return null;
         const p = a + b, q = a * b, one = `${minus(u)} を1つの文字とみます。`;
         const SQ = (n) => slip(`(${u}${n < 0 ? '' : '+'}${n})^2`, 'middle', '2乗の差は、和と差の積になります。'), n = Math.abs(a);
-        return { factor: true, text: `(${u})^2${p ? (p < 0 ? '-' : '+') + (Math.abs(p) === 1 ? '' : Math.abs(p)) + `(${u})` : ''}${q < 0 ? '' : '+'}${q}`, answer: P(a, b),
+        return { judge: 'factor', text: `(${u})^2${p ? (p < 0 ? '-' : '+') + (Math.abs(p) === 1 ? '' : Math.abs(p)) + `(${u})` : ''}${q < 0 ? '' : '+'}${q}`, answer: P(a, b),
           sets: p ? twoNumbers(rng, a, b, P) : [[SQ(-n), SQ(n), slip(P(n * n, -n * n), 'square', '数の項は、何の2乗になるかを考えます。')]],
           work: [say('置きかえる', one + (p ? find(a, b) : '2乗の差なので、和と差の積にします。'))] };
       } },

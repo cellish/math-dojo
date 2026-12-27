@@ -114,8 +114,9 @@
   }
   function ask() {
     Object.assign(run, { text: '', caret: 0, phase: 'input', tries: 0, from: performance.now() });
-    $('ask').textContent = run.list[run.i].factor ? '次の式を因数分解しなさい。' : run.list[run.i].given ? '式の値を求めなさい。' : '次の式を計算しなさい。';
+    $('ask').textContent = run.list[run.i].ask ? run.list[run.i].ask : run.list[run.i].judge === 'factor' ? '次の式を因数分解しなさい。' : run.list[run.i].given ? '式の値を求めなさい。' : '次の式を計算しなさい。';
     $('problem').replaceChildren(problem(run.list[run.i]));
+    renderMath($('eqsign'), Dom.answerText(run.list[run.i], '') || '=');
     $('drill').className = '';
     $('feedback').replaceChildren();
     draw(); drawProgress();
@@ -186,14 +187,16 @@
       return b;
     };
     const put = (s) => key(s === '-' ? '−' : s, () => insert(s), 'math');
-    const letter = (s) => { const k = key(s === '√' ? s : el('i', '', s), () => insert(s), 'math'); if (!s) k.style.visibility = 'hidden'; return k; };
-    const sq = el('span'); sq.append('□', el('sup', '', '2'));
+    const power = (n) => { const b = el('span'); b.append('□', el('sup', '', n)); return b; };
+    const letter = (s) => {
+      if (s === '^') return key(power('n'), () => insert('^'), 'math', '累乗');
+      const k = key('√×'.includes(s) ? s : el('i', '', s), () => insert(s), 'math'); if (!s) k.style.visibility = 'hidden'; return k; };
     const enter = key('答える', submit, 'enter'); enter.id = 'enter';
     $('pad').replaceChildren(
       put('7'), put('8'), put('9'), letter(L[0]), letter(L[1]),
       put('4'), put('5'), put('6'), put('+'), put('-'),
       put('1'), put('2'), put('3'), put('('), put(')'),
-      put('0'), key(sq, () => insert('^2'), 'math', '2乗'), key('←', () => edit('left'), 'fn sym', 'カーソルを左へ'), key('→', () => edit('right'), 'fn sym', 'カーソルを右へ'), key('⌫', () => edit('back'), 'fn sym', '1文字消す'),
+      put('0'), key(power('2'), () => insert('^2'), 'math', '2乗'), key('←', () => edit('left'), 'fn sym', 'カーソルを左へ'), key('→', () => edit('right'), 'fn sym', 'カーソルを右へ'), key('⌫', () => edit('back'), 'fn sym', '1文字消す'),
       key('全部消す', () => edit('clear'), 'fn small'), key('/', () => insert('/'), 'math', '分数の線'), enter);
   }
 
@@ -202,12 +205,13 @@
     // Buttons reached with Tab, and the settings menu, keep their own keys.
     if (e.target.closest && e.target.closest('.top') || (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' '))) return;
     let k = e.key.length === 1 ? Algebra.normalize(e.key) : e.key;
+    if (k === '*') k = run.step.letters.includes('×') ? '×' : '';
     if (k === 'r' && run.step.letters.includes('√')) k = '√';   // no √ on a keyboard; r for root
     if (k === 'Enter') { if (!e.repeat) submit(); }
     else if (k === 'Backspace') edit('back');
     else if (k === 'ArrowLeft') edit('left');
     else if (k === 'ArrowRight') edit('right');
-    else if (/^[0-9a-z√+\-()^/]$/.test(k)) insert(k);
+    else if (/^[0-9a-z√×+\-()^/]$/.test(k)) insert(k);
     else return;
     e.preventDefault();
   });
@@ -243,7 +247,7 @@
       t.append(el('caption', '', '間違えた問題'));
       for (const h of ['問題', 'あなたの答え', '正しい答え']) { const th = el('th', '', h); th.scope = 'col'; head.append(th); }
       t.append(head);
-      for (const m of missed) { const tr = el('tr'), q = el('td'); q.append(problem(m.p)); tr.append(q); for (const s of [m.got, m.p.answer]) tr.append(s === null ? el('td', '', '時間切れ') : math(s, 'td')); t.append(tr); }
+      for (const m of missed) { const tr = el('tr'), q = el('td'); q.append(problem(m.p)); tr.append(q); for (const s of [m.got, m.p.answer]) tr.append(s === null ? el('td', '', '時間切れ') : math(Dom.answerText(m.p, s), 'td')); t.append(tr); }
       $('missed').append(t);
     }
     show('result');
