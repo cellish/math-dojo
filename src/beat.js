@@ -2,7 +2,7 @@
  * Hits are scheduled a little ahead on the audio clock, because timers alone are too uneven to keep a beat. */
 window.Beat = (function () {
   'use strict';
-  const AHEAD = 0.12, TICK_MS = 25, LEVEL = 0.65;
+  const AHEAD = 0.12, TICK_MS = 25, LEVEL = 0.5;
   const SOUNDS = {
     // High for a kick, with a click: the speakers of a tablet or laptop play next to nothing under 100 Hz
     kick: [0.2, (t, n) => 0.85 * Math.sin(2 * Math.PI * (70 * t + 4 * (1 - Math.exp(-t * 30)))) * Math.exp(-t * 15) + 0.3 * n * Math.exp(-t * 300)],
@@ -52,12 +52,12 @@ window.Beat = (function () {
     while (beats.length > 1 && beats[1].at <= ctx.currentTime) beats.shift();
   }
 
-  /* audio: the page's AudioContext, or null when there is none or the sound is off */
-  function start(audio) {
+  /* audio: the page's AudioContext, or null when there is none or the sound is off; to: the node to play into */
+  function start(audio, to) {
     stop();
     if (!on || !audio) return;
     if (ctx !== audio) { ctx = audio; build(); }
-    out = ctx.createGain(); out.gain.value = LEVEL; out.connect(ctx.destination);
+    out = ctx.createGain(); out.gain.value = LEVEL; out.connect(to || ctx.destination);
     step = 0; beats = []; nextAt = ctx.currentTime + 0.08;
     tick(); timer = setInterval(tick, TICK_MS);
   }
@@ -67,6 +67,8 @@ window.Beat = (function () {
     out.gain.setTargetAtTime(0, ctx.currentTime, 0.015);   // also hides what was scheduled ahead
     const old = out; setTimeout(() => old.disconnect(), 300);
   }
+  /* Go on in a new context when the page had to replace a dead one */
+  function follow(audio, to) { if (timer && audio && audio !== ctx) start(audio, to); }
   /* The tempo for a run of right answers: a little faster at every fifth, up to the twentieth */
   function tempo(base, combo) { bpm = base + 4 * Math.min(4, Math.floor(combo / 5)); lively = combo >= 5; }
   /* How far something moving at an even pace should be ahead, in seconds, to step on each beat: 0 at every beat, so
@@ -77,5 +79,5 @@ window.Beat = (function () {
     const x = Math.min(1, (ctx.currentTime - b.at) / b.sec), e = 1 - (1 - Math.min(1, x * 2)) ** 3;
     return (e - x) * b.sec;
   }
-  return { start, stop, tempo, lead, setOn(v) { on = v; }, bpm: () => (timer ? bpm : 0) };
+  return { start, follow, stop, tempo, lead, setOn(v) { on = v; }, bpm: () => (timer ? bpm : 0) };
 })();

@@ -19,6 +19,9 @@ window.Fall = (function () {
   // Smaller type for long answers, so that four fit side by side on an iPad
   const sizeOf = (t) => (t.length > 14 ? ' longer' : t.length > 11 ? ' long' : '');
 
+  // Answers too long for two in a row on a phone. One arrangement for the whole set, so the buttons do not jump about.
+  const stacks = (p) => answerText(p, p.answer).length > 16;
+
   /* start({list, speed, weight, onProgress, onSlip, onEnd}) → {stop} */
   function start(o) {
     const stage = $('stage'), panel = $('panel'), box = $('choices'), pauseBtn = $('pause');
@@ -33,6 +36,7 @@ window.Fall = (function () {
       node.dataset.judge = p.judge || '';
       node.append(text);
       stage.append(node);
+      Dom.fit([[text, stage, 48]]);   // 48: the padding of the block and a little air
       blocks.push({ p, node, text, at: 0 });
       if (blocks.length === 1) activate();
     }
@@ -45,6 +49,7 @@ window.Fall = (function () {
         c.append(el('kbd', '', String(i + 1)), math(answerText(b.p, t)));
         return c;
       }));
+      Dom.fit([...box.children].map((c) => [c.lastChild, c]));
       o.onProgress(marks, marks.length, o.list.length);
     }
     function place(b) {
@@ -54,7 +59,7 @@ window.Fall = (function () {
       const at = Math.min(1, b.at + (calm.matches || b.at >= 1 ? 0 : Beat.lead() / fallSec));
       b.node.style.transform = `translate(-50%, ${at * travel - h}px)`;
     }
-    function drums() { Beat.tempo(speed.bpm, combo); Beat.start(Effects.audio()); }
+    function drums() { Beat.tempo(speed.bpm, combo); Beat.start(Effects.audio(), Effects.output()); }
     function showScore() { $('score').replaceChildren(el('b', '', `${score}点`), combo > 1 ? `${combo} コンボ` : ''); }
 
     function frame(now) {
@@ -82,6 +87,7 @@ window.Fall = (function () {
       drawMaru(svg, b.node, b.text);
       b.node.classList.add('hit');
       Effects.correct(b.node, combo);
+      Beat.follow(Effects.audio(), Effects.output());
       setTimeout(() => b.node.remove(), 650);
       advance();
     }
@@ -98,7 +104,8 @@ window.Fall = (function () {
         if (options[k] === b.p.answer) c.classList.add('right'); else if (k === i) c.classList.add('wrong');
       });
       const head = el('p', 'panel-problem');
-      head.append(problem(b.p));
+      const again = problem(b.p);
+      head.append(again);
       const go = button('次へ', () => onNext(), 'btn main');
       onNext = () => {
         onNext = null; closePanel(); b.node.remove(); state = 'play';
@@ -107,6 +114,7 @@ window.Fall = (function () {
       };
       panel.replaceChildren(tease, head, note(r || { message: '線に着きました。答えはこうなります。' }), work(b.p), go);
       panel.hidden = false;
+      Dom.fit([[again, panel]]);
       o.onProgress(marks, marks.length - 1, o.list.length);   // still on this problem while its answer is shown
       go.focus({ preventScroll: true });
     }
@@ -174,6 +182,7 @@ window.Fall = (function () {
     window.addEventListener('blur', pause);
     pauseBtn.addEventListener('click', onPause);
     gear.addEventListener('click', pause);
+    box.classList.toggle('stack', o.list.some(stacks));
     showScore();
     spawn();
     drums();
@@ -182,5 +191,5 @@ window.Fall = (function () {
     return { stop };
   }
 
-  return { SPEEDS, sizeOf, start };
+  return { SPEEDS, sizeOf, stacks, start };
 })();

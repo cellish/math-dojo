@@ -27,9 +27,13 @@ with sync_playwright() as pw:
     # Use whichever headless Chromium is already installed, so a Playwright update does not force a download
     have = sorted((pathlib.Path.home() / 'Library/Caches/ms-playwright').glob('chromium_headless_shell-*/*/chrome-headless-shell'))
     br = pw.chromium.launch(executable_path=str(have[-1]) if have else None)
-    for name, w, h, scheme in [('mac', 1440, 800, 'light'), ('mac-dark', 1440, 800, 'dark'), ('ipad-land', 1133, 744, 'light'), ('ipad-port', 744, 1133, 'light')]:
+    for name, w, h, scheme in [('mac', 1440, 800, 'light'), ('mac-dark', 1440, 800, 'dark'), ('ipad-land', 1133, 744, 'light'), ('ipad-port', 744, 1133, 'light'),
+                                  ('phone', 375, 667, 'light'), ('phone-dark', 375, 667, 'dark'), ('phone-land', 667, 375, 'light'), ('phone-short', 375, 553, 'light')]:   # short: with Safari's bars
         parts = [p for p in ('play', 'steps') if not sys.argv[1:] or name in sys.argv[1:] or f'{name}:{p}' in sys.argv[1:]]
         if not parts: continue
+        phone, low = name.startswith('phone'), h < 600
+        # On a low phone a long explanation may scroll, but the button to go on is always in view
+        PANEL = "(() => { const p = document.getElementById('panel'), a = p.getBoundingClientRect(), b = p.querySelector('.btn').getBoundingClientRect(); return p.scrollWidth <= p.clientWidth && b.top >= a.top && b.bottom <= a.bottom" + ('' if low else ' && p.scrollHeight <= p.clientHeight') + ' })()'
         pg = br.new_page(viewport={'width': w, 'height': h}, color_scheme=scheme)
         errors = []
         pg.on('pageerror', lambda e: errors.append(str(e)))
@@ -65,19 +69,19 @@ with sync_playwright() as pw:
             assert 0.2 < pg.evaluate('loud()') < 1, ('drums must be heard', pg.evaluate('loud()'))
             led = [pg.evaluate('Beat.lead()') for _ in range(40)]; assert max(led) > 0.05 and min(led) >= 0, led
             pg.keyboard.press(str(pg.evaluate(PICK, True))); pg.wait_for_timeout(200); shot('b-hit')
-            assert pg.evaluate('Effects.count()') > 0 and pg.evaluate('notes') == 8, 'confetti and a chord of four notes'
+            assert pg.evaluate('Effects.count()') > 0 and pg.evaluate('notes') == 12, 'confetti and a chord of four notes'
             assert pg.locator('#progress i.good').count() == 1
             pg.click(f'.choice:nth-child({pg.evaluate(PICK, False)})')
             tease = pg.inner_text('.tease'); pg.wait_for_timeout(400)
             assert pg.evaluate('Effects.TEASES[0].map((c) => c.text)').count(tease) == 1 and pg.evaluate('said').pop() == tease, tease
             shot('c-wrong')
             tall = pg.evaluate('''() => { const n = document.querySelector('#panel .tease'), was = n.textContent, bad = [];
-              [Effects.TEASES, Effects.LATE].forEach((s) => s.forEach((l, i) => l.forEach((c) => { n.className = 'tease level' + (i + 1); n.textContent = c.text; if (n.offsetHeight > 50) bad.push(c.text); })));
-              n.className = 'tease level4'; n.textContent = Effects.TEASES[3][5].text; return bad; }''')
+              [Effects.TEASES, Effects.LATE].forEach((s) => s.forEach((l, i) => l.forEach((c) => { n.className = 'tease level' + (i + 1); n.textContent = c.text; if (n.offsetHeight > LIMIT) bad.push(c.text); })));
+              n.className = 'tease level4'; n.textContent = Effects.TEASES[3][5].text; return bad; }'''.replace('LIMIT', '70' if phone else '50'))   # two lines on a phone
             assert not tall, ('every tease on one line', tall)
             pg.wait_for_timeout(1100); shot('c-wrong4'); assert pg.locator('.choice.right').count() == 1
             assert '2 / 20' in pg.inner_text('#progress')
-            assert pg.evaluate("(() => { const p = document.getElementById('panel'); return p.scrollHeight <= p.clientHeight })()"), 'the explanation must fit'
+            assert pg.evaluate(PANEL), 'the explanation must fit'
             pg.keyboard.press('Enter')
             pg.keyboard.press('Space'); assert '一時停止中' in pg.inner_text('#panel'); shot('d-pause'); drums = pg.evaluate('hits')
             y = pg.evaluate("document.querySelector('.block.active:not(.hit)').style.transform"); pg.wait_for_timeout(300)
@@ -123,12 +127,17 @@ with sync_playwright() as pw:
             assert pg.evaluate("Effects.CHEERS.every((c, i, l) => { const a = Effects.begin(), b = Effects.begin(); return a !== b; })"), 'never the same cheer twice in a row'
             assert pg.evaluate('(Effects.begin(), [...Array(9)].map((_, i) => Effects.wrong(i % 3 === 2).level))') == [1, 1, 2, 2, 3, 3, 4, 4, 4], 'bolder with every second mistake'
             assert pg.evaluate('(Effects.begin(), Effects.wrong().level)') == 1, 'mild again in a new set'
+            # an output that has died (as on an iPhone) is replaced at the next sound
+            assert pg.evaluate('''async () => { const dead = Effects.audio(); await dead.suspend(); dead.resume = () => Promise.resolve();
+              const wait = (ms) => new Promise((r) => setTimeout(r, ms)); await wait(50); Effects.audio(); await wait(1200);
+              const fresh = Effects.audio(); await wait(300); return fresh !== dead && fresh.state === 'running' && fresh === Effects.audio(); }'''), 'a dead output is replaced'
             pg.click('text=段階の一覧')
             # the drums stay off after a reload, with the chimes still on
             pg.click('#gearMenu > button'); shot('i-menu'); pg.click('#drums [data-v=off]'); pg.keyboard.press('Escape'); pg.reload()
             assert pg.get_attribute('#drums [data-v=off]', 'aria-pressed') == 'true', 'the choice is kept'
             pg.click('[data-step=like-two]'); pg.wait_for_timeout(400); assert pg.evaluate('hits') == 0, 'no drums when they are off'
-            pg.keyboard.press(str(pg.evaluate(PICK, True))); assert pg.evaluate('notes') > 0; pg.click('#quit')
+            pg.keyboard.press(str(pg.evaluate(PICK, True))); assert pg.evaluate('notes') > 0; pg.wait_for_timeout(250)
+            assert 0.25 < pg.evaluate('loud()') < 1, ('the chord by itself is loud enough', pg.evaluate('loud()')); pg.click('#quit')
             # ---- writing ----
             pg.click('#mode [data-v=write]')
             pg.click('[data-step=like-two]')
@@ -188,17 +197,24 @@ with sync_playwright() as pw:
                 assert pg.locator('#progress i.good').count() == 1, step
                 pg.keyboard.press(str(pg.evaluate(SOLVE_ANY, False)))
                 assert pg.locator('.choice.right').count() == 1, step
-                assert fits() and pg.evaluate("(() => { const p = document.getElementById('panel'); return p.scrollHeight <= p.clientHeight && p.scrollWidth <= p.clientWidth && [...document.querySelectorAll('.choice')].every((c) => c.scrollWidth <= c.clientWidth && c.scrollHeight <= c.clientHeight) })()"), step
+                assert fits() and pg.evaluate(PANEL) and pg.evaluate("(() => { return [...document.querySelectorAll('.choice')].every((c) => c.scrollWidth <= c.clientWidth && c.scrollHeight <= c.clientHeight) })()"), step
                 pg.wait_for_timeout(50); assert pg.evaluate('Effects.count()') == 0, 'no confetti over the explanation'
                 shot('s-' + step)
                 pg.click('#quit')
             # width of every choice over many problems, not just the ones that happened to come up
             pg.click('[data-step=expand-three]')
             wide = pg.evaluate('''() => { const c = document.querySelector('.choice'), m = c.querySelector('.math'), bad = new Set(), rng = Drills.seeded(9);
-              for (const st of Drills.STEPS) for (let i = 0; i < 60; i++) { const p = Drills.makeProblem(st, rng); for (const t of Drills.choices(p, rng)) {
-                c.className = 'choice' + Fall.sizeOf(t); Dom.renderMath(m, Dom.answerText(p, t));
+              for (const st of Drills.STEPS) for (let i = 0; i < 60; i++) { const p = Drills.makeProblem(st, rng); c.parentElement.classList.toggle('stack', Fall.stacks(p)); for (const t of Drills.choices(p, rng)) {
+                c.className = 'choice' + Fall.sizeOf(t); Dom.renderMath(m, Dom.answerText(p, t)); Dom.refit([[m, c]]);
+                if (parseFloat(getComputedStyle(m).fontSize) < 14) bad.add('small ' + st.id + ' ' + t);
                 if (m.getBoundingClientRect().width > c.clientWidth - 8) bad.add(st.id + ' ' + t); } }
               return [...bad]; }''')
+            assert not wide, wide[:8]
+            # the problems themselves: never wider than the stage, never too small to read
+            wide = pg.evaluate('''() => { const stage = document.getElementById('stage'), node = Dom.el('div', 'block active'), bad = new Set(), rng = Drills.seeded(11); stage.append(node);
+              for (const st of Drills.STEPS) for (let i = 0; i < 40; i++) { const t = Dom.problem(Drills.makeProblem(st, rng)); node.replaceChildren(t); Dom.refit([[t, stage, 48]]);
+                if (node.offsetWidth > stage.clientWidth || parseFloat(getComputedStyle(t).fontSize) < 18) bad.add(st.id + ' ' + t.textContent); }
+              node.remove(); return [...bad]; }''')
             assert not wide, wide[:8]
             pg.click('#quit')
             shot('g-home-h1')

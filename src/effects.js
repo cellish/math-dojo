@@ -3,7 +3,7 @@ window.Effects = (function () {
   'use strict';
   const COLORS = ['#dd3b2a', '#f2b632', '#2f9e8a', '#4a7fd6', '#e07fb0'], PETALS = ['#f7b6cb', '#f49ab8', '#fbd0dd'];
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let canvas = null, bits = [], raf = 0, last = 0, ctx = null, soundOn = true;
+  let canvas = null, bits = [], raf = 0, last = 0, ctx = null, bus = null, soundOn = true;
 
   // ---- confetti ----
   function prepare() {
@@ -64,14 +64,28 @@ window.Effects = (function () {
     const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at;
     o.type = type; o.frequency.value = 523.25 * 2 ** (semitone / 12);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g).connect(bus); o.start(t); o.stop(t + dur + 0.02);
   }
   // null when the sound is off or there is no audio device: the drill goes on silently
+  let seen = null;   // {at, clock}: the page's time and the audio clock at the last call
   function audio() {
     if (!soundOn) return null;
     try {
+      // On an iPhone the output can stop for good (after speech, a call, another app), sometimes while it still says
+      // 'running'. A clock that has stood still for a second gives it away; only a new context helps then.
+      const now = performance.now();
+      if (ctx && seen && now - seen.at > 1000 && ctx.currentTime === seen.clock) { ctx.close().catch(() => {}); ctx = bus = ringing = null; }
+      // An iPhone on silent mutes page sounds but not the voice, unless the page says that it plays media
+      if (!ctx && navigator.audioSession) navigator.audioSession.type = 'playback';
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-      if (ctx.state !== 'running') ctx.resume();
+      if (!bus) {   // everything goes through one limiter, so the chords can be loud over the drums without clipping
+        bus = ctx.createDynamicsCompressor();
+        bus.threshold.value = -12; bus.knee.value = 8; bus.ratio.value = 12; bus.attack.value = 0.002; bus.release.value = 0.12;
+        const trim = ctx.createGain(); trim.gain.value = 0.8;
+        bus.connect(trim).connect(ctx.destination);
+      }
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      if (!seen || now - seen.at > 1000 || ctx.currentTime !== seen.clock) seen = { at: now, clock: ctx.currentTime };
       return ctx;
     } catch (e) { return null; }
   }
@@ -102,17 +116,17 @@ window.Effects = (function () {
   function chord(notes, sparkle) {
     if (!audio()) return;
     damp();
-    const out = ringing = ctx.createGain(); out.connect(ctx.destination);
-    const bell = (n, at, dur, vol) => {   // a sine with a short octave above it: soft, with a clear start
-      for (const [up, share, len] of [[0, 1, 1], [12, 0.3, 0.35]]) {
+    const out = ringing = ctx.createGain(); out.connect(bus);
+    const bell = (n, at, dur, vol) => {   // overtones: a phone's speaker hardly plays the low notes themselves
+      for (const [up, share, len] of [[0, 1, 1], [12, 0.45, 0.6], [19, 0.15, 0.25]]) {
         const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at;
         o.type = 'sine'; o.frequency.value = 523.25 * 2 ** ((n + up) / 12);
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * share, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur * len);
         o.connect(g).connect(out); o.start(t); o.stop(t + dur * len + 0.02);
       }
     };
-    notes.forEach((n, i) => bell(n, i * 0.028, 1.9, i === 3 ? 0.085 : 0.06));   // strummed, the top voice a little louder
-    if (sparkle) notes.slice(1).forEach((n, i) => bell(n + 12, 0.16 + i * 0.09, 1.2, 0.05));
+    notes.forEach((n, i) => bell(n, i * 0.028, 1.9, i === 3 ? 0.17 : 0.12));   // strummed, the top voice a little louder
+    if (sparkle) notes.slice(1).forEach((n, i) => bell(n + 12, 0.16 + i * 0.09, 1.2, 0.08));
   }
   /* combo: right answers in a row. Every tenth is a bigger moment. */
   function correct(node, combo = 1) {
@@ -199,6 +213,7 @@ window.Effects = (function () {
     bits.length = 0;   // the petals of the last set do not fall into the next one
     turn = 0; mistakes = 0;   // every set starts from the first chord and the mildest tease
     const c = draw(STARTS);
+    audio();   // before the voice: speech that starts first can keep the page's own sound from starting on an iPhone
     say(c.text);
     return c;
   }
@@ -213,5 +228,5 @@ window.Effects = (function () {
     play([[0, 0, .25, .12], [4, .1, .25, .12], [7, .2, .25, .12], [12, .3, .9, .12], [7, .3, .9, .08], [16, .3, .9, .08]]);
     return cheer;
   }
-  return { CHEERS, STARTS, TEASES, LATE, correct, wrong, perfect, begin, audio, setSound(on) { soundOn = on; }, count: () => bits.length };
+  return { CHEERS, STARTS, TEASES, LATE, correct, wrong, perfect, begin, audio, output: () => bus, setSound(on) { soundOn = on; }, count: () => bits.length };
 })();

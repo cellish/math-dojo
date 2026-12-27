@@ -95,6 +95,20 @@ window.Dom = (function () {
     b.addEventListener('click', act);
     return b;
   }
+  /* Shrink formulas that are wider than their boxes (long ones on a phone). pairs: [[text, box], …]; all of them get the
+   * scale of the widest, so that the size of a choice tells nothing. Done again when the screen is turned. */
+  const fitted = new Set();
+  function fit(pairs) {
+    for (const p of fitted) if (!p[0][0].isConnected) fitted.delete(p);
+    fitted.add(pairs); refit(pairs);
+  }
+  function refit(pairs) {
+    for (const [t] of pairs) t.style.fontSize = '';
+    const room = (b) => { const c = getComputedStyle(b); return b.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); };
+    const scale = Math.min(...pairs.map(([t, b, less = 0]) => (room(b) - less) / t.getBoundingClientRect().width));
+    if (scale > 0 && scale < 1) for (const [t] of pairs) t.style.fontSize = (scale * 0.985).toFixed(3) + 'em';
+  }
+  window.addEventListener('resize', () => { for (const p of fitted) if (p[0][0].isConnected) refit(p); else fitted.delete(p); });
   const tease = (t) => el('p', 'tease level' + t.level, t.text);
-  return { el, tease, renderMath, math, problem, answerText, drawMaru, work, note, button };
+  return { el, fit, refit, tease, renderMath, math, problem, answerText, drawMaru, work, note, button };
 })();

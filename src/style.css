@@ -227,3 +227,95 @@ main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 20px 
 .feedback .tease.level2, .feedback .tease.level3, .feedback .tease.level4 { font-size: 25px; }
 @keyframes tease { 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }
 @media (prefers-reduced-motion: reduce) { .tease.level4 { animation: none; } }
+
+/* ---- phones ---- */
+.top { position: relative; z-index: 20; }   /* the open menu stays over the panel, also where the title moves up beside ⚙ */
+@media (max-width: 640px), (max-height: 500px) {
+  main { padding: 0 12px 12px; }
+  .top { padding: 8px 12px; min-height: 0; gap: 8px; }
+  .top > .btn { padding: 0 12px; font-size: 14px; }
+  .score { margin-left: auto; } .score b { margin-right: 6px; } .score b:not(:only-child) { font-size: 18px; }
+  .score + #gearMenu { margin-left: 0; } .score[hidden] + #gearMenu { margin-left: auto; }
+  .progress { max-width: none; flex-wrap: nowrap; gap: 4px; }
+  .progress i { width: 11px; height: 11px; flex: none; } .progress span { margin-left: 4px; font-size: 13px; }
+  /* no keyboard, so no key numbers */
+  .choice kbd { display: none; }
+  .choice, .choice.long, .choice.longer { min-height: 0; padding: 6px 8px; font-size: 25px; }
+  .choice.longer .op { margin: 0 .16em; }
+
+  /* home: the title beside ⚙, and the switches as wide as the screen */
+  h1 { font-size: 27px; }
+  #home h1 { margin-top: -46px; margin-right: 60px; } #home .tagline { font-size: 14px; margin-top: 10px; }
+  .modes { margin-top: 12px; gap: 8px; } .modes + .modes { margin-top: 8px; }
+  .modes .dojo-seg { display: flex; flex-wrap: nowrap; flex: 1 1 300px; }
+  .modes .dojo-seg > button { flex: 1 1 auto; padding: 10px 4px; font-size: 14px; text-align: center; }
+  .modes + .lead { margin: 8px 0 18px; font-size: 14px; line-height: 1.6; }
+
+  /* the explanation: smaller type; if it is still too long it scrolls, with 次へ always in view */
+  .panel { padding: 10px 14px; gap: 8px; }
+  .panel-problem { font-size: 26px; }
+  .panel .btn { position: sticky; bottom: 0; flex: none; }
+  .note { padding: 7px 12px; font-size: 14px; line-height: 1.55; } .note .math { font-size: 18px; }
+  .work { column-gap: 12px; } .work dt { font-size: 13px; } .work dd { font-size: 19px; line-height: 1.4; } .work .say { font-size: 14px; line-height: 1.6; }
+  .tease, .tease.level1 { font-size: 20px; } .tease.level2 { font-size: 21px; } .tease.level3 { font-size: 22px; } .tease.level4 { font-size: 24px; }
+  .tease { text-align: center; text-wrap: balance; }
+  .feedback .tease, .feedback .tease.level2, .feedback .tease.level3, .feedback .tease.level4 { font-size: 18px; margin-bottom: 4px; text-align: left; }
+  .begin { font-size: 26px; } .stage .begin { font-size: 32px; } .begin small { font-size: 13px; }
+  .stage .begin small { display: block; margin: 4px 0 0; }
+
+  /* writing */
+  #drill { gap: 10px; align-content: start; }
+  .sheet { padding: 12px 14px; } .ask { font-size: 14px; line-height: 1.4; }
+  .problem { font-size: 32px; margin: 6px 0 8px; } .answer-row { font-size: 30px; gap: 10px; } .answer { min-height: 1.5em; line-height: 1.5; }
+  .feedback { min-height: 92px; margin-top: 10px; }
+  .pad { gap: 6px; } .pad button { min-height: 46px; font-size: 23px; } .pad .small { font-size: 13px; } .pad .enter { font-size: 17px; }
+  /* once the answer is shown, only 次へ is left to press, and the working needs the room */
+  #drill.done:not(.correct) .pad > :not(.enter) { display: none; }
+  #drill.done:not(.correct) .pad > .enter { grid-column: 1 / -1; }
+
+  /* result */
+  #result { margin-top: 8px; } h2 { font-size: 22px; }
+  .cheer { font-size: 28px; margin-bottom: 10px; } .cheer-s { font-size: 32px; } .cheer-s + .cheer-from { font-size: 22px; } .cheer small { margin-left: 8px; font-size: 13px; }
+  .actions { gap: 8px; margin-bottom: 24px; }
+}
+@media (max-width: 640px) {
+  /* falling: the marks get a line of their own under the buttons */
+  [data-page="fall"] .top { flex-wrap: wrap; row-gap: 6px; }
+  [data-page="fall"] .progress { order: 1; flex: 1 0 100%; justify-content: space-between; gap: 0; }
+  #fall { gap: 10px; } .stage { min-height: 200px; }
+  .choices { gap: 8px; min-height: 0; } .choice { height: 58px; }
+  .actions .btn { flex: 1 1 100%; }
+  /* a missed problem on one line, both answers under it */
+  .missed tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .missed tr:has(th) { display: none; }
+  .missed td { padding: 0; border: 0; } .missed td:first-child { grid-column: 1 / -1; }
+  .missed .math { font-size: 20px; } .missed td.math { font-size: 18px; }
+  .missed td:nth-child(2)::before, .missed td:nth-child(3)::before { content: "あなたの答え"; display: block; font: 12px/1.5 "Hiragino Sans", system-ui, sans-serif; color: var(--sub); }
+  .missed td:nth-child(3)::before { content: "正しい答え"; }
+}
+/* a phone on its side: too low to stack, so the answers go beside the problem */
+@media (max-height: 500px) {
+  .top { padding-top: 6px; padding-bottom: 6px; } .btn { min-height: 40px; } :root { --dojo-gear-size: 40px; }
+  .progress i { width: 8px; height: 8px; border-width: 1.5px; } .progress { gap: 3px; }
+  #home h1 { margin-top: -44px; }
+  #fall { flex-direction: row; gap: 10px; } .stage { min-height: 0; }
+  .choices { grid-template-columns: 1fr; flex: 0 0 200px; gap: 8px; min-height: 0; } .choice { height: auto; }
+  .block { font-size: 24px; padding: 6px 16px; } .block.active { font-size: 28px; }
+  .panel { padding: 8px 12px; gap: 5px; } .panel-problem { font-size: 23px; } .panel .btn { min-height: 38px; }
+  .tease, .tease.level1, .tease.level2, .tease.level3, .tease.level4 { font-size: 18px; }
+  .work dd { font-size: 17px; line-height: 1.3; padding: 1px 0; }
+  #drill { grid-template-columns: minmax(0, 1fr) 290px; align-items: stretch; align-content: stretch; }
+  .sheet { padding: 8px 14px; } .problem { font-size: 28px; margin: 2px 0 4px; } .answer-row { font-size: 27px; } .feedback { min-height: 0; margin-top: 8px; }
+  .pad { align-content: stretch; } .pad button { min-height: 44px; }
+}
+@media (max-width: 640px), (max-height: 500px) { .pad .small { font-size: 12px; white-space: nowrap; } }
+@media (max-height: 500px) { #drill.done:not(.correct) .pad > .enter { align-self: end; height: 64px; } }
+/* the smallest iPhone with Safari's bars showing */
+@media (max-width: 640px) and (max-height: 620px) {
+  .feedback { min-height: 60px; margin-top: 8px; } .pad { gap: 5px; } .pad button { min-height: 42px; } .sheet { padding: 9px 14px; }
+}
+@media (max-width: 640px) { .choices.stack { grid-template-columns: 1fr; gap: 6px; } .choices.stack .choice { height: 44px; } }
+@media (max-width: 640px) and (max-height: 620px) {
+  .pad button { min-height: 40px; } .problem { font-size: 28px; margin: 2px 0 4px; } .answer-row { font-size: 27px; } .feedback { margin-top: 6px; } .sheet { padding: 7px 14px; }
+  .choices.stack .choice { height: 40px; padding: 0 8px; font-size: 21px; } main { padding-bottom: 8px; }
+}

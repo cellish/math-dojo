@@ -28,6 +28,7 @@
   const clock = (sec) => `${Math.floor(sec / 60)}分${String(Math.round(sec) % 60).padStart(2, '0')}秒`;
 
   function show(id) {
+    document.body.dataset.page = id;   // the bar at the top differs on a phone
     for (const s of ['home', 'drill', 'fall', 'result']) $(s).hidden = s !== id;
     $('quit').hidden = $('progress').hidden = id !== 'drill' && id !== 'fall';
     $('pause').hidden = $('score').hidden = id !== 'fall';
@@ -125,7 +126,9 @@
   function ask() {
     Object.assign(run, { text: '', caret: 0, phase: 'input', tries: 0, from: performance.now() });
     $('ask').textContent = run.list[run.i].ask ? run.list[run.i].ask : run.list[run.i].judge === 'factor' ? '次の式を因数分解しなさい。' : run.list[run.i].given ? '式の値を求めなさい。' : '次の式を計算しなさい。';
-    $('problem').replaceChildren(problem(run.list[run.i]));
+    const text = problem(run.list[run.i]);
+    $('problem').replaceChildren(text);
+    Dom.fit([[text, $('problem')]]);
     renderMath($('eqsign'), Dom.answerText(run.list[run.i], '') || '=');
     $('drill').className = '';
     $('feedback').replaceChildren();
