@@ -10,13 +10,13 @@
   const store = DojoUI.createStore({
     key: DojoUI.keyName('algebra', 'progress', 1),
     // best: {stepId: {right, sec}} (writing); fall: {'stepId/speed': {right, score}}; slips: {kind: count}
-    defaults: { best: {}, fall: {}, slips: {}, prefs: { mode: 'fall', speed: 'slow', sound: 'on', course: 'j1' } },
+    defaults: { best: {}, fall: {}, slips: {}, prefs: { mode: 'fall', speed: 'slow', sound: 'on', drums: 'on', course: 'j1' } },
     normalize(d) {
       const best = {}, fall = {}, slips = {}, pf = isPlain(d.prefs) ? d.prefs : {};
       for (const [k, v] of Object.entries(isPlain(d.fall) ? d.fall : {})) {
         if (isPlain(v) && Number.isInteger(v.right) && v.right >= 0 && v.right <= FALL_COUNT && Number.isFinite(v.score)) fall[k] = { right: v.right, score: v.score };
       }
-      const prefs = { mode: pf.mode === 'write' ? 'write' : 'fall', speed: pf.speed in Fall.SPEEDS ? pf.speed : 'slow', sound: pf.sound === 'off' ? 'off' : 'on', course: D.COURSES.some((c) => c.id === pf.course) ? pf.course : 'j1' };
+      const prefs = { mode: pf.mode === 'write' ? 'write' : 'fall', speed: pf.speed in Fall.SPEEDS ? pf.speed : 'slow', sound: pf.sound === 'off' ? 'off' : 'on', drums: pf.drums === 'off' ? 'off' : 'on', course: D.COURSES.some((c) => c.id === pf.course) ? pf.course : 'j1' };
       for (const [k, v] of Object.entries(isPlain(d.best) ? d.best : {})) {
         if (isPlain(v) && Number.isInteger(v.right) && v.right >= 0 && v.right <= COUNT && Number.isFinite(v.sec)) best[k] = { right: v.right, sec: v.sec };
       }
@@ -38,6 +38,7 @@
   function home() {
     clearTimeout(run && run.timer); run = null;
     if (game) game.stop();
+    document.querySelectorAll('.begin').forEach((n) => n.remove());
     game = null;
     const { mode, speed, course } = store.data.prefs, falling = mode === 'fall';
     press('mode', mode); press('speed', speed); press('course', course);
@@ -76,9 +77,18 @@
   function countSlip(kind) { store.data.slips[kind] = (store.data.slips[kind] || 0) + 1; store.save(); }
 
   // `list`: problems to do again (no record is kept, and they wait at the line)
+  const cheerNodes = (c) => [c.text, ...(c.from ? [el('small', '', c.from)] : [])];
   function play(step, list) {
-    Effects.unlock();
-    if (store.data.prefs.mode === 'fall') fall(step, list); else start(step, list);
+    const node = el('p', 'begin');
+    node.append(...cheerNodes(Effects.begin()));
+    if (store.data.prefs.mode === 'fall') {
+      fall(step, list);
+      $('stage').prepend(node);   // behind the problems, and gone by itself
+      setTimeout(() => node.remove(), 2200);
+    } else {
+      start(step, list);
+      $('feedback').replaceChildren(node);   // until the first message takes its place
+    }
   }
 
   // ---- falling ----
@@ -151,10 +161,10 @@
       $('feedback').replaceChildren(el('div', '', '正解です。'));
       run.timer = setTimeout(next, NEXT_MS);
     } else if (r.status === 'wrong') {
-      Effects.wrong();
+      const tease = Dom.tease(Effects.wrong());
       if (!run.review) countSlip(r.kind);
-      if (++run.tries === 1) { run.missed.push({ p, got: run.text }); note(r); }
-      else { stopClock(); run.phase = 'shown'; run.marks.push(false); $('drill').className = 'done'; $('feedback').replaceChildren(Dom.work(p)); }
+      if (++run.tries === 1) { run.missed.push({ p, got: run.text }); note(r); $('feedback').prepend(tease); }
+      else { stopClock(); run.phase = 'shown'; run.marks.push(false); $('drill').className = 'done'; $('feedback').replaceChildren(tease, Dom.work(p)); }
     } else note(r);
     draw(); drawProgress();
   }
@@ -252,7 +262,17 @@
     }
     show('result');
     $('resultTitle').focus({ preventScroll: true });
-    if (right === total) Effects.perfect();
+    $('cheer').hidden = right !== total;
+    if (right === total) {
+      const said = el('span', 'cheer-from');
+      said.append(...cheerNodes(Effects.perfect(!review)));
+      $('cheer').replaceChildren(said);
+      if (!review) {   // doing the missed ones again earns no rank
+        const s = el('span', 'cheer-s', 'やったー! Sだ! '), sss = el('span', 'sss');
+        sss.append(...'SSS'.split('').map((c) => el('b', '', c)), '!');
+        s.append(sss); $('cheer').prepend(s);
+      }
+    }
   }
 
   // ---- settings ----
@@ -263,6 +283,9 @@
   const setSound = (v) => { press('sound', v); Effects.setSound(v === 'on'); };
   $('sound').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { store.data.prefs.sound = b.dataset.v; store.save(); setSound(b.dataset.v); } });
   setSound(store.data.prefs.sound);
+  const setDrums = (v) => { press('drums', v); Beat.setOn(v === 'on'); };
+  $('drums').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { store.data.prefs.drums = b.dataset.v; store.save(); setDrums(b.dataset.v); } });
+  setDrums(store.data.prefs.drums);
   DojoUI.menu.init();
   $('quit').addEventListener('click', home);
   home();

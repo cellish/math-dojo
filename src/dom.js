@@ -95,5 +95,6 @@ window.Dom = (function () {
     b.addEventListener('click', act);
     return b;
   }
-  return { el, renderMath, math, problem, answerText, drawMaru, work, note, button };
+  const tease = (t) => el('p', 'tease level' + t.level, t.text);
+  return { el, tease, renderMath, math, problem, answerText, drawMaru, work, note, button };
 })();

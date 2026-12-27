@@ -37,9 +37,17 @@ with sync_playwright() as pw:
         shot = lambda s: pg.screenshot(path=str(SHOTS / f'{name}-{s}.png'))
         fits = lambda: pg.evaluate('document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight')
         # Count the notes started, since a headless browser cannot be listened to
-        pg.add_init_script('window.notes = 0; const st = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...a) { window.notes++; return st.apply(this, a); };')
-        pg.add_init_script('window.said = []; speechSynthesis.speak = (u) => { if (u.volume) window.said.push(u.text); };')
+        pg.add_init_script('window.notes = 0; window.pitch = []; const st = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...a) { window.notes++; window.pitch.push(Math.round(12 * Math.log2(this.frequency.value / 523.25))); return st.apply(this, a); };')
+        pg.add_init_script('window.hits = 0; const bs = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { window.hits++; return bs.apply(this, a); };')
+        # What really reaches the output, not only that a sound was started
+        pg.add_init_script('''const join = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...r) {
+          if (!(to instanceof AudioDestinationNode)) return join.call(this, to, ...r);
+          const c = this.context; if (!c.tap) { c.tap = c.createAnalyser(); c.tap.fftSize = 32768; join.call(c.tap, c.destination); window.tap = c.tap; }
+          return join.call(this, c.tap, ...r); };
+          window.loud = () => { const a = new Float32Array(32768); tap.getFloatTimeDomainData(a); return a.reduce((m, x) => Math.max(m, Math.abs(x)), 0); };''')
+        pg.add_init_script('window.said = []; speechSynthesis.speak = (u) => { window.said.push(u.text); };')
         pg.goto(URL)
+        assert not errors, errors
         shot('1home')
 
         if 'play' in parts:
@@ -53,35 +61,48 @@ with sync_playwright() as pw:
             assert fits(), 'the falling screen must fit'
             assert pg.locator('.block').count() == 2, 'the next problem is visible above'
             shot('a-fall')
+            assert 30 < pg.evaluate('hits') < 90 and pg.evaluate('Beat.bpm()') == 132, ('drums', pg.evaluate('hits'))   # 9.6 s at 132, about 7 hits a second
+            assert 0.2 < pg.evaluate('loud()') < 1, ('drums must be heard', pg.evaluate('loud()'))
+            led = [pg.evaluate('Beat.lead()') for _ in range(40)]; assert max(led) > 0.05 and min(led) >= 0, led
             pg.keyboard.press(str(pg.evaluate(PICK, True))); pg.wait_for_timeout(200); shot('b-hit')
-            assert pg.evaluate('Effects.count()') > 0 and pg.evaluate('notes') == 2, 'confetti and a chime'
+            assert pg.evaluate('Effects.count()') > 0 and pg.evaluate('notes') == 8, 'confetti and a chord of four notes'
             assert pg.locator('#progress i.good').count() == 1
             pg.click(f'.choice:nth-child({pg.evaluate(PICK, False)})')
-            shot('c-wrong'); assert pg.locator('.choice.right').count() == 1
+            tease = pg.inner_text('.tease'); pg.wait_for_timeout(400)
+            assert pg.evaluate('Effects.TEASES[0].map((c) => c.text)').count(tease) == 1 and pg.evaluate('said').pop() == tease, tease
+            shot('c-wrong')
+            tall = pg.evaluate('''() => { const n = document.querySelector('#panel .tease'), was = n.textContent, bad = [];
+              [Effects.TEASES, Effects.LATE].forEach((s) => s.forEach((l, i) => l.forEach((c) => { n.className = 'tease level' + (i + 1); n.textContent = c.text; if (n.offsetHeight > 50) bad.push(c.text); })));
+              n.className = 'tease level4'; n.textContent = Effects.TEASES[3][5].text; return bad; }''')
+            assert not tall, ('every tease on one line', tall)
+            pg.wait_for_timeout(1100); shot('c-wrong4'); assert pg.locator('.choice.right').count() == 1
             assert '2 / 20' in pg.inner_text('#progress')
             assert pg.evaluate("(() => { const p = document.getElementById('panel'); return p.scrollHeight <= p.clientHeight })()"), 'the explanation must fit'
             pg.keyboard.press('Enter')
-            pg.keyboard.press('Space'); assert '一時停止中' in pg.inner_text('#panel'); shot('d-pause')
+            pg.keyboard.press('Space'); assert '一時停止中' in pg.inner_text('#panel'); shot('d-pause'); drums = pg.evaluate('hits')
             y = pg.evaluate("document.querySelector('.block.active:not(.hit)').style.transform"); pg.wait_for_timeout(300)
             assert y == pg.evaluate("document.querySelector('.block.active:not(.hit)').style.transform"), 'nothing moves while paused'
+            assert drums == pg.evaluate('hits') and pg.evaluate('Beat.bpm()') == 0, 'no drums while paused'
             pg.click('#panel button')
             pg.wait_for_selector('text=線に着きました', timeout=20000)   # too late
             pg.keyboard.press('Enter')
-            for _ in range(17):
+            for k in range(17):
                 pg.wait_for_timeout(270); pg.keyboard.press(str(pg.evaluate(PICK, True)))
+                if k == 9: assert pg.evaluate('Beat.bpm()') == 140, 'faster with a combo'
             pg.wait_for_selector('#result:not([hidden])', timeout=3000)
             assert '18 / 20' in pg.inner_text('#resultLine') and '時間切れ' in pg.inner_text('#missed'), pg.inner_text('#resultLine')
             assert '17 コンボ' in pg.inner_text('#resultLine')
             shot('e-result')
-            pg.click('#gearMenu > button'); pg.click('#sound [data-v=off]'); pg.keyboard.press('Escape'); silent = pg.evaluate('notes')
+            pg.click('#gearMenu > button'); pg.click('#sound [data-v=off]'); pg.keyboard.press('Escape'); silent = pg.evaluate('notes'); drums = pg.evaluate('hits'); quiet = len(pg.evaluate('said'))
             # again, the missed two: they wait at the line
             pg.click('text=間違えた2問を直す')
             pg.wait_for_timeout(500)
             for _ in range(2):
                 pg.wait_for_timeout(270); pg.keyboard.press(str(pg.evaluate(PICK, True)))
             pg.wait_for_selector('text=直しが終わりました', timeout=3000)
-            assert pg.evaluate('notes') == silent, 'no sound when it is off'
-            pg.wait_for_timeout(600); assert pg.evaluate('said') == [], 'no voice when the sound is off'
+            assert pg.locator('.cheer-from').count() == 1 and pg.locator('.cheer-s').count() == 0, 'no rank for a review'
+            assert pg.evaluate('notes') == silent and pg.evaluate('hits') == drums, 'no sound when it is off'
+            pg.wait_for_timeout(600); assert len(pg.evaluate('said')) == quiet, 'no voice when the sound is off'
             pg.click('text=段階の一覧')
             assert '点' in pg.inner_text('[data-step=like-two]')
 
@@ -89,12 +110,25 @@ with sync_playwright() as pw:
             # ---- all twenty right, with the sound on ----
             pg.click('#gearMenu > button'); pg.click('#sound [data-v=on]'); pg.keyboard.press('Escape')
             pg.click('[data-step=like-two]')
+            hello = pg.inner_text('.stage .begin'); pg.wait_for_timeout(500); shot('h-begin')
+            basses, loudest = [], 0
             for _ in range(20):
-                pg.wait_for_timeout(270); pg.keyboard.press(str(pg.evaluate(PICK, True)))
+                pg.wait_for_timeout(270); at = pg.evaluate('pitch.length'); pg.keyboard.press(str(pg.evaluate(PICK, True)))
+                basses.append(pg.evaluate('(i) => pitch[i]', at)); loudest = max(loudest, pg.evaluate('loud()'))
+            assert basses == ([-12, -17, -15, -20, -19, -24, -19, -17] * 3)[:20], ('the bass of the canon', basses)
+            assert loudest < 1, ('drums and chords together must not clip', loudest)
             pg.wait_for_selector('text=ランク S', timeout=3000)
-            pg.wait_for_timeout(1300); shot('f-perfect')
-            assert pg.evaluate('said') == ['やったー!'], pg.evaluate('said')
+            pg.wait_for_timeout(2700); shot('f-perfect'); assert fits(), 'the cheer must fit'
+            said = pg.evaluate('said')[quiet:]; assert len(said) == 2 and hello.startswith(said[0]) and said[1].startswith('やったー! エスだ!') and said[1].endswith(pg.evaluate("document.querySelector('.cheer-from').firstChild.data")) and 'やったー! Sだ! SSS!' in pg.inner_text('#cheer'), (said, hello, pg.inner_text('#cheer'))
+            assert pg.evaluate("Effects.CHEERS.every((c, i, l) => { const a = Effects.begin(), b = Effects.begin(); return a !== b; })"), 'never the same cheer twice in a row'
+            assert pg.evaluate('(Effects.begin(), [...Array(9)].map((_, i) => Effects.wrong(i % 3 === 2).level))') == [1, 1, 2, 2, 3, 3, 4, 4, 4], 'bolder with every second mistake'
+            assert pg.evaluate('(Effects.begin(), Effects.wrong().level)') == 1, 'mild again in a new set'
             pg.click('text=段階の一覧')
+            # the drums stay off after a reload, with the chimes still on
+            pg.click('#gearMenu > button'); shot('i-menu'); pg.click('#drums [data-v=off]'); pg.keyboard.press('Escape'); pg.reload()
+            assert pg.get_attribute('#drums [data-v=off]', 'aria-pressed') == 'true', 'the choice is kept'
+            pg.click('[data-step=like-two]'); pg.wait_for_timeout(400); assert pg.evaluate('hits') == 0, 'no drums when they are off'
+            pg.keyboard.press(str(pg.evaluate(PICK, True))); assert pg.evaluate('notes') > 0; pg.click('#quit')
             # ---- writing ----
             pg.click('#mode [data-v=write]')
             pg.click('[data-step=like-two]')
@@ -112,7 +146,7 @@ with sync_playwright() as pw:
             assert 'まだまとめられる' in pg.inner_text('#feedback')
             for _ in range(30): pg.keyboard.press('Backspace')
             pg.keyboard.type('9x^2'); pg.keyboard.press('Enter')
-            shot('4wrong'); assert '次数' in pg.inner_text('#feedback')
+            shot('4wrong'); assert pg.locator('.feedback .tease').count() == 1 and fits(); assert '次数' in pg.inner_text('#feedback')
             pg.keyboard.press('Enter'); shot('5work'); assert fits(), 'the worked answer must fit'
             assert '答え' in pg.inner_text('#feedback')
             pg.keyboard.press('Enter')

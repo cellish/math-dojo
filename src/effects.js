@@ -66,47 +66,152 @@ window.Effects = (function () {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
   }
-  function play(notes) {
-    if (!soundOn) return;
+  // null when the sound is off or there is no audio device: the drill goes on silently
+  function audio() {
+    if (!soundOn) return null;
     try {
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
       if (ctx.state !== 'running') ctx.resume();
-      notes.forEach((n) => tone(...n));
-    } catch (e) { /* no audio device: the drill goes on silently */ }
+      return ctx;
+    } catch (e) { return null; }
   }
+  function play(notes) { if (audio()) notes.forEach((n) => tone(...n)); }
 
   // ---- voice: the browser's own Japanese speech, so there is no recording to license or download ----
   const speech = window.speechSynthesis;
-  function say(text, volume = 1) {
+  function say(text, pitch = 1.6, rate = 1.1) {
     if (!soundOn || !speech || !window.SpeechSynthesisUtterance) return;
     const u = new SpeechSynthesisUtterance(text), voices = speech.getVoices().filter((v) => /^ja/i.test(v.lang));
-    u.lang = 'ja-JP'; u.pitch = 1.6; u.rate = 1.1; u.volume = volume;
+    u.lang = 'ja-JP'; u.pitch = pitch; u.rate = rate;
     // A voice on the device answers at once and works offline
     const voice = voices.find((v) => v.localService) || voices[0];
     if (voice) u.voice = voice;
     speech.cancel(); speech.speak(u);
   }
-  // Safari on iPad only lets a page speak later if it has spoken once inside a tap: say nothing, silently, at the start.
-  let unlocked = false;
-  function unlock() { if (!unlocked && soundOn) { unlocked = true; say(' ', 0); } }
-
-  const SCALE = [0, 2, 4, 7, 9, 12];   // pentatonic: any two notes in a row sound fine
-  /* combo: right answers in a row. The chime climbs with it, and every tenth is a bigger moment. */
+  /* The progression of Pachelbel's Canon in C, one chord for each right answer: C G Am Em F C F G. Semitones from C5,
+   * lowest first; the bass and the top voice (E D C B A G A B) move as they do in the piece. */
+  const CANON = [[-12, -5, 0, 4], [-17, -5, -1, 2], [-15, -8, -3, 0], [-20, -8, -5, -1], [-19, -12, -7, -3], [-24, -12, -8, -5], [-19, -12, -7, -3], [-17, -10, -5, -1]];
+  let turn = 0, ringing = null;
+  // The chord before must not blur into the next one
+  function damp() {
+    if (!ringing) return;
+    const old = ringing; ringing = null;
+    old.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    setTimeout(() => old.disconnect(), 500);
+  }
+  function chord(notes, sparkle) {
+    if (!audio()) return;
+    damp();
+    const out = ringing = ctx.createGain(); out.connect(ctx.destination);
+    const bell = (n, at, dur, vol) => {   // a sine with a short octave above it: soft, with a clear start
+      for (const [up, share, len] of [[0, 1, 1], [12, 0.3, 0.35]]) {
+        const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at;
+        o.type = 'sine'; o.frequency.value = 523.25 * 2 ** ((n + up) / 12);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * share, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur * len);
+        o.connect(g).connect(out); o.start(t); o.stop(t + dur * len + 0.02);
+      }
+    };
+    notes.forEach((n, i) => bell(n, i * 0.028, 1.9, i === 3 ? 0.085 : 0.06));   // strummed, the top voice a little louder
+    if (sparkle) notes.slice(1).forEach((n, i) => bell(n + 12, 0.16 + i * 0.09, 1.2, 0.05));
+  }
+  /* combo: right answers in a row. Every tenth is a bigger moment. */
   function correct(node, combo = 1) {
     const r = node.getBoundingClientRect(), big = combo > 0 && combo % 10 === 0;
     burst(r.left + r.width / 2, Math.max(r.top + r.height / 2, 60), big ? 110 : 34, big ? 900 : 560);
-    const base = SCALE[Math.min(combo - 1, 5)];
-    play(big ? [[0, 0, .3, .13], [4, .08, .3, .13], [7, .16, .3, .13], [12, .24, .6, .15]] : [[base, 0, .18, .13], [base + 7, .07, .32, .13]]);
+    chord(CANON[turn++ % CANON.length], big);
   }
-  function wrong() {
+  /* late: no answer in time. Returns the tease it says, {text, level: 1–4}, for the page to show. */
+  function wrong(late = false) {
+    const level = Math.min(TEASES.length, 1 + Math.floor(mistakes++ / PER_LEVEL)), c = draw((late ? LATE : TEASES)[level - 1]);
+    damp();
     bits.length = 0;   // no paper left falling over the explanation (the next frame wipes the canvas)
+    setTimeout(() => say(c.text, 1.5 + level * 0.1, 1 + level * 0.06), 300);   // after the low notes
     play([[-14, 0, .22, .1, 'sine'], [-17, .12, .3, .1, 'sine']]);
+    return { text: c.text, level };
   }
-  function perfect() {
+  // "I'm so happy!" around Japan. Written in kana, because the voice reads kanji and dialect words unreliably.
+  const CHEERS = [
+    { text: 'うれしいー!', from: '' },
+    { text: 'なまら うれしいー!', from: '北海道' },
+    { text: 'たんげ うれしいじゃー!', from: '青森・津軽' },
+    { text: 'しったげ うれしいー!', from: '秋田' },
+    { text: 'いぎなり うれしいっちゃー!', from: '宮城・仙台' },
+    { text: 'でら うれしいがねー!', from: '名古屋' },
+    { text: 'めっちゃ うれしいわー!', from: '大阪' },
+    { text: 'でーれー うれしいわー!', from: '岡山' },
+    { text: 'ぶち うれしいけぇー!', from: '広島' },
+    { text: 'ぶち うれしいっちゃー!', from: '山口' },
+    { text: 'まっこと うれしいぜよー!', from: '高知' },
+    { text: 'ばり うれしかー!', from: '福岡' },
+    { text: 'がばい うれしかー!', from: '佐賀' },
+    { text: 'たいぎゃ うれしかー!', from: '熊本' },
+    { text: 'わっぜ うれしかー!', from: '鹿児島' },
+    { text: 'でーじ うれしいさー!', from: '沖縄' },
+  ];
+  // "Good luck!", said when a set starts
+  const STARTS = [
+    { text: 'がんばってー!', from: '' },
+    { text: 'けっぱれー!', from: '北海道・青森' },
+    { text: 'がんばっぺしー!', from: '岩手' },
+    { text: 'がんばっぺー!', from: '宮城・福島' },
+    { text: 'がんばられー!', from: '富山' },
+    { text: 'がんばりまっしー!', from: '石川・金沢' },
+    { text: 'がんばりゃあー!', from: '名古屋' },
+    { text: 'がんばりん!', from: '愛知・三河' },
+    { text: 'おきばりやすー!', from: '京都' },
+    { text: 'がんばりやー!', from: '大阪' },
+    { text: 'がんばりんさーい!', from: '広島' },
+    { text: 'がんばりーねー!', from: '山口' },
+    { text: 'がんばりよー!', from: '高知' },
+    { text: 'がんばりんしゃーい!', from: '福岡・博多' },
+    { text: 'がんばらんばー!', from: '長崎' },
+    { text: 'がまだせー!', from: '熊本' },
+    { text: 'きばいやんせー!', from: '鹿児島' },
+    { text: 'ちばりよー!', from: '沖縄' },
+  ];
+  /* Teasing after a mistake, in four levels: it grows with the mistakes in the set. What grows is how cocky the problems
+   * get; at no level is the player called stupid. Short enough for one line. */
+  const lines = (levels) => levels.map((l) => l.map((text) => ({ text, from: '' })));
+  const TEASES = lines([
+    ['あれれー?', 'おやおやー?', 'ざんねーん!', 'もしかして、手が すべった?', 'えっ、それで いいのー?', 'おしい、かもねー?'],
+    ['ひっかかったー!', 'ワナに かかったねー!', 'くやしい? くやしいよねー?', 'いまの、サービス問題 だったのになー!', 'その答え、まってましたー!', 'まだまだ だねー!'],
+    ['また ひっかかったー! やったー!', 'ふふーん、問題チームの かちー!', 'そろそろ 本気 だしていいよー?', 'こっちは まだ 半分の力 だよー?', 'ねえねえ、いま どんな きもちー?', 'わらいが とまりませーん!'],
+    ['問題チーム、祝勝会 はじめまーす!', 'もう 目を つぶってても かてるー!', 'まけかたを わすれちゃったー!', 'トロフィー、もらって いいですかー?', 'わーっはっはっは! むてきー!', 'とめられるものなら とめてみてー!'],
+  ]);
+  const LATE = lines([
+    ['おそーい!', 'もしもーし?', 'じかんぎれー!'],
+    ['まちくたびれたー!', 'おちゃ のんでた?', 'もしもーし、おきてるー?'],
+    ['おひるね しちゃったよー!', 'カタツムリに ぬかれたよー!', 'ゆっくり おちたのになー?'],
+    ['まってる あいだに 年を こしたよー!', '線に ついて、おふろも はいったよー!', 'あくびが とまりませーん!'],
+  ]);
+  const PER_LEVEL = 2;   // this many mistakes, then the next level
+  let mistakes = 0;
+  // Any but the one used last time
+  const used = new Map();
+  function draw(list) {
+    const rest = list.filter((c) => c !== used.get(list)), c = rest[Math.floor(Math.random() * rest.length)];
+    used.set(list, c);
+    return c;
+  }
+  /* Call it from the tap that starts a set: Safari on iPad only lets a page speak later (the cheer at the end) if it
+   * has spoken once inside a tap. Returns {text, from}, for the page to show. */
+  function begin() {
+    bits.length = 0;   // the petals of the last set do not fall into the next one
+    turn = 0; mistakes = 0;   // every set starts from the first chord and the mildest tease
+    const c = draw(STARTS);
+    say(c.text);
+    return c;
+  }
+  /* rankS: shout about the rank first. The letter is spelled out in kana, or some voices read it in English.
+   * Returns the cheer it says after that, {text, from}, for the page to show (also when the sound is off). */
+  function perfect(rankS = false) {
+    const cheer = draw(CHEERS);
+    damp();
     petals(110);
-    setTimeout(() => say('やったー!'), 450);   // after the fanfare has started, so neither hides the other
+    setTimeout(() => say((rankS ? 'やったー! エスだ! エス、エス、エスー! ' : '') + cheer.text), 450);   // after the fanfare has started, so neither hides the other
     for (const k of [0.2, 0.5, 0.8]) burst(innerWidth * k, innerHeight * 0.45, 70, 950);
     play([[0, 0, .25, .12], [4, .1, .25, .12], [7, .2, .25, .12], [12, .3, .9, .12], [7, .3, .9, .08], [16, .3, .9, .08]]);
+    return cheer;
   }
-  return { correct, wrong, perfect, unlock, setSound(on) { soundOn = on; }, count: () => bits.length };
+  return { CHEERS, STARTS, TEASES, LATE, correct, wrong, perfect, begin, audio, setSound(on) { soundOn = on; }, count: () => bits.length };
 })();

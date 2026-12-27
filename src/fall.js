@@ -7,11 +7,12 @@ window.Fall = (function () {
 
   // sec: from the top to the line, for a step of weight 1. Time, not pixels, so every screen height is equally hard.
   const SPEEDS = {
-    wait: { sec: 9, wait: true, about: '問題が線で止まって、答えるまで待ちます。20問で1組、点の記録は残りません。' },
-    slow: { sec: 14, about: '線に着く前に、下の4つから答えを選びます。20問で1組です。' },
-    normal: { sec: 9, about: '線に着く前に、下の4つから答えを選びます。20問で1組です。' },
-    fast: { sec: 4.5, about: '線に着く前に、下の4つから答えを選びます。20問で1組です。' },
+    wait: { sec: 9, bpm: 120, wait: true, about: '問題が線で止まって、答えるまで待ちます。20問で1組、点の記録は残りません。' },
+    slow: { sec: 14, bpm: 120, about: '線に着く前に、下の4つから答えを選びます。20問で1組です。' },
+    normal: { sec: 9, bpm: 132, about: '線に着く前に、下の4つから答えを選びます。20問で1組です。' },
+    fast: { sec: 4.5, bpm: 152, about: '線に着く前に、下の4つから答えを選びます。20問で1組です。' },
   };
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   const GAP = 0.6;       // the next problem enters when the one before it has come this far
   const LOCK_MS = 250;   // a double tap must not answer the next problem too
 
@@ -49,8 +50,11 @@ window.Fall = (function () {
     function place(b) {
       // The block's lower edge meets the line at 1; it starts just above the stage
       const h = b.node.offsetHeight, travel = stage.clientHeight - 28;
-      b.node.style.transform = `translate(-50%, ${b.at * travel - h}px)`;
+      // Down a step on every beat; the time to the line is the same as without it
+      const at = Math.min(1, b.at + (calm.matches || b.at >= 1 ? 0 : Beat.lead() / fallSec));
+      b.node.style.transform = `translate(-50%, ${at * travel - h}px)`;
     }
+    function drums() { Beat.tempo(speed.bpm, combo); Beat.start(Effects.audio()); }
     function showScore() { $('score').replaceChildren(el('b', '', `${score}点`), combo > 1 ? `${combo} コンボ` : ''); }
 
     function frame(now) {
@@ -68,7 +72,7 @@ window.Fall = (function () {
       if (state !== 'play' || !blocks.length || performance.now() < lockUntil || !options[i]) return;
       const b = blocks[0], r = Drills.check(b.p, options[i]);
       if (r.status !== 'correct') return miss(i, r);
-      combo++; maxCombo = Math.max(maxCombo, combo);
+      combo++; maxCombo = Math.max(maxCombo, combo); Beat.tempo(speed.bpm, combo);
       score += 100 + (speed.wait ? 0 : Math.round((1 - b.at) * 5) * 10);   // up to +50 for answering high up
       marks.push(true);
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS(svg.namespaceURI, 'path');
@@ -85,8 +89,8 @@ window.Fall = (function () {
     // Wrong or too late: everything stops until the person has read why. Falling again while reading would teach nothing.
     function miss(i, r) {
       const b = blocks[0], got = i === null ? null : options[i];
-      state = 'review'; combo = 0; showScore();
-      Effects.wrong();
+      state = 'review'; combo = 0; showScore(); Beat.stop();   // quiet, for reading
+      const tease = Dom.tease(Effects.wrong(i === null));
       marks.push(false); missed.push({ p: b.p, got });
       if (r) o.onSlip(r.kind);
       [...box.children].forEach((c, k) => {
@@ -99,8 +103,9 @@ window.Fall = (function () {
       onNext = () => {
         onNext = null; closePanel(); b.node.remove(); state = 'play';
         advance();
+        if (state === 'play') drums();
       };
-      panel.replaceChildren(head, note(r || { message: '線に着きました。答えはこうなります。' }), work(b.p), go);
+      panel.replaceChildren(tease, head, note(r || { message: '線に着きました。答えはこうなります。' }), work(b.p), go);
       panel.hidden = false;
       o.onProgress(marks, marks.length - 1, o.list.length);   // still on this problem while its answer is shown
       go.focus({ preventScroll: true });
@@ -113,7 +118,7 @@ window.Fall = (function () {
       if (blocks.length) activate();
       else if (born < o.list.length) spawn();
       else {
-        state = 'over'; box.replaceChildren(); pauseBtn.disabled = true;
+        state = 'over'; Beat.stop(); box.replaceChildren(); pauseBtn.disabled = true;
         o.onProgress(marks, marks.length, o.list.length);
         endTimer = setTimeout(() => { stop(); o.onEnd({ marks, missed, score, maxCombo }); }, 700);
       }
@@ -124,7 +129,7 @@ window.Fall = (function () {
 
     function pause() {
       if (state !== 'play') return;
-      state = 'pause';
+      state = 'pause'; Beat.stop();
       stage.classList.add('paused'); box.classList.add('paused');   // hidden, so pausing gives no extra time to think
       const go = button('再開', resume, 'btn main');
       panel.replaceChildren(el('p', 'panel-problem', '一時停止中'), go);
@@ -133,7 +138,7 @@ window.Fall = (function () {
     }
     function resume() {
       if (state !== 'pause') return;
-      state = 'play'; closePanel(); pauseBtn.textContent = '一時停止';
+      state = 'play'; drums(); closePanel(); pauseBtn.textContent = '一時停止';
       stage.classList.remove('paused'); box.classList.remove('paused');
     }
 
@@ -151,7 +156,7 @@ window.Fall = (function () {
     const gear = document.querySelector('#gearMenu > button');
 
     function stop() {
-      state = 'over';
+      state = 'over'; Beat.stop();
       cancelAnimationFrame(raf); clearTimeout(endTimer);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('visibilitychange', pause);
@@ -171,6 +176,7 @@ window.Fall = (function () {
     gear.addEventListener('click', pause);
     showScore();
     spawn();
+    drums();
     last = performance.now();
     raf = requestAnimationFrame(frame);
     return { stop };
