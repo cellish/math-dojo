@@ -1,10 +1,12 @@
-# 数学道場(試作)
+# 数学道場
 
 中学から高校1年までの数学の計算ドリル。Mac とタブレットの画面を優先した Web アプリ(ビルドなし)。中1の30段階(正の数・負の数、文字を使った式・式の値・同類項・かっこのある式・わり算と分数、1次方程式)と、中3・高1の20段階(展開・因数分解・平方根)。
 
 ## 開き方
 
-`index.html` をブラウザで開く。iPad で試すときは、このフォルダで `uv run python -m http.server 8130` を実行し、iPad から `http://<Mac の IP アドレス>:8130/` を開く。
+公開版: https://cellish.github.io/math-dojo/
+
+手元で動かすときは、`index.html` をブラウザで開く。iPad で試すときは、このフォルダで `uv run python -m http.server 8130` を実行し、iPad から `http://<Mac の IP アドレス>:8130/` を開く。
 
 ## 構成
 
@@ -46,3 +48,9 @@
 
 - `node --test`
 - `uv run --with playwright python tools/check-ui.py`(4つの画面で動かし、`tools/shots/` に画面を撮る)。`mac`・`mac-dark`・`ipad-land`・`ipad-port` で画面を、`:play`(遊び通し)・`:steps`(全段階を2問ずつ)で中身を絞れる(例 `mac:steps`)。並べて実行すると速い
+
+## 著作権
+
+Copyright (c) 2026 jun. All rights reserved.(`LICENSE`)
+
+外部のライブラリ・音源・フォントは同梱していない。記録はブラウザの中だけに保存し、外へ送らない。
