@@ -120,6 +120,28 @@
     return out;
   }
 
+  /* makeMixed({stepId: weight}, count, rng) → problems of several steps, each with a `label` saying which step it is, since
+   * the same expression may be there to expand or to factor. Every step comes at least once if there is room (the heaviest
+   * first), the rest of the places are shared out by weight, and the same step does not come twice running if avoidable. */
+  function makeMixed(weights, count, rng) {
+    const left = shuffle(rng, STEPS.filter((s) => weights[s.id] > 0)).sort((a, b) => weights[b.id] - weights[a.id]).slice(0, count).map((step) => ({ step, n: 1 }));
+    if (!left.length) return [];
+    for (let k = left.length; k < count; k++) left.reduce((a, b) => (weights[b.step.id] / (b.n + 1) > weights[a.step.id] / (a.n + 1) ? b : a)).n++;
+    const queues = left.map(({ step, n }) => {
+      const label = `${PHASES.find((ph) => ph.steps.includes(step)).title}: ${step.title}`;
+      return makeSet(step, n, rng).map((p) => ({ ...p, label }));
+    });
+    const out = [];
+    let last = null;
+    while (out.length < count) {
+      const open = queues.filter((q) => q.length), others = open.filter((q) => q !== last), rest = count - out.length;
+      const most = others.find((q) => q.length * 2 > rest);   // must start now, or it would be left over at the end
+      last = most || pick(rng, others.length ? others : open);
+      out.push(last.shift());
+    }
+    return out;
+  }
+
   // The lines of the worked answer. Like terms: one line per kind of term, how its coefficients combine.
   function explain(p) {
     if (p.work) return p.work;
@@ -249,5 +271,5 @@
 
   const rank = (right, total) => (right === total ? 'S' : right >= total * 0.8 ? 'A' : right >= total * 0.6 ? 'B' : 'C');
 
-  return { COURSES, PHASES, STEPS, seeded, makeProblem, makeSet, explain, read, issueOf, choices, check, rank };
+  return { COURSES, PHASES, STEPS, seeded, makeProblem, makeSet, makeMixed, explain, read, issueOf, choices, check, rank };
 });

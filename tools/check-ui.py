@@ -53,8 +53,9 @@ with sync_playwright() as pw:
         pg.goto(URL)
         assert not errors, errors
         shot('1home')
-        pg.evaluate('(() => { const make = Drills.makeSet; Drills.makeSet = (...a) => (window.asked = make(...a)); })()')   # the problems of the running set
+        pg.evaluate('(() => { const make = Drills.makeSet; Drills.makeSet = (...a) => (window.asked = make(...a)); const mix = Drills.makeMixed; Drills.makeMixed = (...a) => { const l = mix(...a); return (window.asked = l); }; })()')   # the problems of the running set
 
+        assert pg.is_disabled('#weak') and '集まります' in pg.inner_text('#weak'), 'nothing is weak yet'
         if 'play' in parts:
             # ---- falling: 'normal' speed ----
             PICK = '''(right) => { const a = Algebra.parse(document.querySelector('.block.active:not(.hit)').textContent);
@@ -115,6 +116,7 @@ with sync_playwright() as pw:
             pg.wait_for_timeout(600); assert len(pg.evaluate('said')) == quiet, 'no voice when the sound is off'
             pg.click('text=段階の一覧')
             assert '点' in pg.inner_text('[data-step=like-two]')
+            assert '2種類の文字' in pg.inner_text('#weak') and pg.is_enabled('#weak'), 'two misses make a step weak'
 
             pg.click('#speed [data-v=wait]')
             # ---- all twenty right, with the sound on ----
@@ -139,6 +141,7 @@ with sync_playwright() as pw:
               const wait = (ms) => new Promise((r) => setTimeout(r, ms)); await wait(50); Effects.audio(); await wait(1200);
               const fresh = Effects.audio(); await wait(300); return fresh !== dead && fresh.state === 'running' && fresh === Effects.audio(); }'''), 'a dead output is replaced'
             pg.click('text=段階の一覧')
+            assert pg.is_disabled('#weak'), 'a set without a miss clears its step'
             # the drums stay off after a reload, with the chimes still on
             pg.click('#gearMenu > button'); shot('i-menu'); pg.click('#drums [data-v=off]'); pg.keyboard.press('Escape'); pg.reload()
             assert pg.get_attribute('#drums [data-v=off]', 'aria-pressed') == 'true', 'the choice is kept'
@@ -210,6 +213,48 @@ with sync_playwright() as pw:
                 pg.wait_for_timeout(50); assert pg.evaluate('Effects.count()') == 0, 'no confetti over the explanation'
                 shot('s-' + step)
                 pg.click('#quit')
+            # ---- the weak steps: by now every step has one miss ----
+            assert 'ほか72段階' in pg.inner_text('#weak'), pg.inner_text('#weak'); shot('w-home')
+            if name == 'mac':   # a quick problem must not overtake a slow one below it
+                pg.click('#speed [data-v=fast]'); pg.click('#weak'); gap = []
+                for _ in range(60):
+                    pg.wait_for_timeout(100)
+                    if pg.is_visible('#panel'): pg.keyboard.press('Enter')
+                    gap += pg.evaluate("(() => { const b = [...document.querySelectorAll('.block:not(.hit)')].map((n) => n.getBoundingClientRect()); return b.length > 1 ? [b[0].bottom - b[1].bottom] : []; })()")
+                assert gap and min(gap) > 60, gap
+                pg.click('#quit'); pg.click('#speed [data-v=wait]')
+            pg.wait_for_timeout(450)   # writes to the storage are batched
+            pg.click('#weak'); pg.wait_for_timeout(2600); shot('w-fall'); assert fits(); pg.click('#quit')
+            before = pg.evaluate("(Object.values(JSON.parse(localStorage['dojo.algebra.progress.v1']).weak).reduce((a, b) => a + b))")
+            pg.click('#weak'); assert pg.evaluate('new Set(asked.map((p) => p.step)).size') == 20
+            for i in range(20):
+                pg.wait_for_timeout(270)
+                assert pg.inner_text('.block.active:not(.hit) .label') == pg.evaluate('(i) => asked[i].label', i)
+                pg.keyboard.press(str(pg.evaluate(SOLVE_ANY, i != 7)))
+                if i == 7: assert fits() and pg.evaluate(PANEL); pg.keyboard.press('Enter')
+            pg.wait_for_selector('#result:not([hidden])', timeout=3000)
+            assert '苦手な問題: ランク A' in pg.inner_text('#resultTitle') and '残りの苦手は' in pg.inner_text('#resultLine') and pg.locator('text=次の段階').count() == 0; shot('w-result')
+            pg.click('text=間違えた1問を直す'); pg.wait_for_timeout(270); pg.keyboard.press(str(pg.evaluate("(right) => { const p = asked[7]; return 1 + [...document.querySelectorAll('.choice .math')].findIndex((c) => c.textContent === Dom.math(Dom.answerText(p, p.answer)).textContent); }", True)))
+            pg.wait_for_selector('text=直しが終わりました', timeout=3000); pg.click('text=段階の一覧'); pg.wait_for_timeout(450)
+            assert pg.evaluate("(Object.values(JSON.parse(localStorage['dojo.algebra.progress.v1']).weak).reduce((a, b) => a + b))") == before - 19 + 2, 'right: -1, wrong: +2, a review: no change'
+            pg.click('#mode [data-v=write]'); assert '10問' in pg.inner_text('#weak')
+            # writing: every step fits on the screen, as in a mixed set, also with its longest answer typed
+            tall = pg.evaluate('''() => { const mix = Drills.makeMixed, bad = [], e = document.documentElement;
+              for (const st of Drills.STEPS) {
+                Drills.makeMixed = (w, n, rng) => (window.asked = mix({ [st.id]: 1 }, n, rng));
+                document.getElementById('weak').click();
+                const p = asked[0]; Dom.renderMath(document.getElementById('answer'), p.answer);
+                if (e.scrollHeight > innerHeight || e.scrollWidth > innerWidth) bad.push(`${st.id} ${e.scrollHeight - innerHeight} ${p.text}`);
+                document.getElementById('quit').click(); }
+              Drills.makeMixed = (...a) => { const l = mix(...a); return (window.asked = l); };
+              return bad; }''')
+            assert not tall, tall
+            pg.click('#weak')
+            for i in range(10):   # every step brings its own keys
+                a = pg.evaluate('(i) => asked[i].answer', i); pg.keyboard.type(a.replace('√', 'r').replace('±', 'p').replace('×', '*'))
+                if i == 1: shot('w-write')
+                assert fits(), a; pg.keyboard.press('Enter'); assert '正解' in pg.inner_text('#feedback'), (a, pg.inner_text('#drill')); pg.keyboard.press('Enter')
+            assert '苦手な問題: ランク S' in pg.inner_text('#resultTitle'); pg.click('text=段階の一覧'); pg.click('#mode [data-v=fall]'); pg.click('#course [data-v=h1]')
             # width of every choice over many problems, not just the ones that happened to come up
             pg.click('[data-step=expand-three]')
             wide = pg.evaluate('''() => { const c = document.querySelector('.choice'), m = c.querySelector('.math'), bad = new Set(), rng = Drills.seeded(9);
@@ -221,7 +266,7 @@ with sync_playwright() as pw:
             assert not wide, wide[:8]
             # the problems themselves: never wider than the stage, never too small to read
             wide = pg.evaluate('''() => { const stage = document.getElementById('stage'), node = Dom.el('div', 'block active'), bad = new Set(), rng = Drills.seeded(11); stage.append(node);
-              for (const st of Drills.STEPS) for (let i = 0; i < 40; i++) { const t = Dom.problem(Drills.makeProblem(st, rng)); node.replaceChildren(t); Dom.refit([[t, stage, 48]]);
+              for (const st of Drills.STEPS) for (let i = 0; i < 40; i++) { const t = Dom.problem({ ...Drills.makeProblem(st, rng), label: `${Drills.PHASES.find((ph) => ph.steps.includes(st)).title}: ${st.title}` }); node.replaceChildren(t); Dom.refit([[t, stage, 48]]);
                 if (node.offsetWidth > stage.clientWidth || parseFloat(getComputedStyle(t).fontSize) < 18) bad.add(st.id + ' ' + t.textContent); }
               node.remove(); return [...bad]; }''')
             assert not wide, wide[:8]

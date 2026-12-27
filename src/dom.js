@@ -81,6 +81,7 @@ window.Dom = (function () {
   // A whole question: "x = −3 のとき" above the expression when values are given
   function problem(p) {
     const box = el('span', 'question');
+    if (p.label) box.append(el('span', 'label', p.label));   // in a set of mixed steps
     if (p.given) { const g = el('span', 'given'); g.append(math(p.given), ' のとき'); box.append(g); }
     if (p.note) box.append(words(p.note));
     const lines = p.text.split(';');

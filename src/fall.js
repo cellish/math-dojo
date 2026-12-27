@@ -22,10 +22,12 @@ window.Fall = (function () {
   // Answers too long for two in a row on a phone. One arrangement for the whole set, so the buttons do not jump about.
   const stacks = (p) => answerText(p, p.answer).length > 16;
 
-  /* start({list, speed, weight, onProgress, onSlip, onEnd}) → {stop} */
+  /* start({list, speed, weightOf, onProgress, onSlip, onMark, onEnd}) → {stop}. weightOf(problem): how long it falls */
   function start(o) {
     const stage = $('stage'), panel = $('panel'), box = $('choices'), pauseBtn = $('pause');
-    const speed = SPEEDS[o.speed], fallSec = speed.sec * o.weight;
+    const speed = SPEEDS[o.speed];
+    // All move at the pace of the lowest one, so that a quick problem never overtakes a slow one below it
+    const fallSec = () => speed.sec * (blocks.length ? o.weightOf(blocks[0].p) : 1);
     const marks = [], missed = [];
     let blocks = [], born = 0, score = 0, combo = 0, maxCombo = 0;
     let state = 'play';   // 'play' | 'pause' | 'review' (stopped, showing why it was wrong) | 'over'
@@ -56,7 +58,7 @@ window.Fall = (function () {
       // The block's lower edge meets the line at 1; it starts just above the stage
       const h = b.node.offsetHeight, travel = stage.clientHeight - 28;
       // Down a step on every beat; the time to the line is the same as without it
-      const at = Math.min(1, b.at + (calm.matches || b.at >= 1 ? 0 : Beat.lead() / fallSec));
+      const at = Math.min(1, b.at + (calm.matches || b.at >= 1 ? 0 : Beat.lead() / fallSec()));
       b.node.style.transform = `translate(-50%, ${at * travel - h}px)`;
     }
     function drums() { Beat.tempo(speed.bpm, combo); Beat.start(Effects.audio(), Effects.output()); }
@@ -67,7 +69,8 @@ window.Fall = (function () {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (state !== 'play') return;
       const held = speed.wait && blocks.length && blocks[0].at >= 1;
-      if (!held) for (const b of blocks) b.at = Math.min(1, b.at + dt / fallSec);
+      const sec = fallSec();
+      if (!held) for (const b of blocks) b.at = Math.min(1, b.at + dt / sec);
       if (born < o.list.length && (!blocks.length || blocks[blocks.length - 1].at >= GAP)) spawn();
       blocks.forEach(place);
       if (blocks.length && blocks[0].at >= 1 && !speed.wait) miss(null);
@@ -79,7 +82,7 @@ window.Fall = (function () {
       if (r.status !== 'correct') return miss(i, r);
       combo++; maxCombo = Math.max(maxCombo, combo); Beat.tempo(speed.bpm, combo);
       score += 100 + (speed.wait ? 0 : Math.round((1 - b.at) * 5) * 10);   // up to +50 for answering high up
-      marks.push(true);
+      marks.push(true); o.onMark(b.p, true);
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS(svg.namespaceURI, 'path');
       svg.setAttribute('class', 'maru'); svg.setAttribute('aria-hidden', 'true'); path.setAttribute('pathLength', '1');
       svg.append(path); b.node.append(svg);
@@ -97,7 +100,7 @@ window.Fall = (function () {
       const b = blocks[0], got = i === null ? null : options[i];
       state = 'review'; combo = 0; showScore(); Beat.stop();   // quiet, for reading
       const tease = Dom.tease(Effects.wrong(i === null));
-      marks.push(false); missed.push({ p: b.p, got });
+      marks.push(false); missed.push({ p: b.p, got }); o.onMark(b.p, false);
       if (r) o.onSlip(r.kind);
       [...box.children].forEach((c, k) => {
         c.disabled = true;

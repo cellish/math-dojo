@@ -5,11 +5,13 @@
   const COUNT = 10, MAX_LEN = 24, NEXT_MS = 850;
   const D = window.Drills, { el, renderMath, math, problem, button: btn } = window.Dom;
   const FALL_COUNT = 20;
+  const WEAK = { id: 'weak', title: '苦手な問題' };   // stands in for a step: a set mixed from the steps in store.data.weak
+  const stepOf = (p) => D.STEPS.find((s) => s.id === p.step);
 
   const isPlain = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const store = DojoUI.createStore({
     key: DojoUI.keyName('algebra', 'progress', 1),
-    // best: {stepId: {right, sec}} (writing); fall: {'stepId/speed': {right, score}}; slips: {kind: count}
+    // best: {stepId: {right, sec}} (writing); fall: {'stepId/speed': {right, score}}; slips: {kind: count}; weak: {stepId: points} (weak.js)
     defaults: { best: {}, fall: {}, slips: {}, prefs: { mode: 'fall', speed: 'slow', sound: 'on', drums: 'on', course: 'j1' } },
     normalize(d) {
       const best = {}, fall = {}, slips = {}, pf = isPlain(d.prefs) ? d.prefs : {};
@@ -21,7 +23,8 @@
         if (isPlain(v) && Number.isInteger(v.right) && v.right >= 0 && v.right <= COUNT && Number.isFinite(v.sec)) best[k] = { right: v.right, sec: v.sec };
       }
       for (const [k, v] of Object.entries(isPlain(d.slips) ? d.slips : {})) if (Number.isInteger(v) && v > 0) slips[k] = v;
-      return Object.assign({}, d, { best, fall, slips, prefs });
+      const weak = isPlain(d.weak) ? Weak.normalize(d.weak) : Weak.fromRecords(best, fall);
+      return Object.assign({}, d, { best, fall, slips, weak, prefs });
     },
   });
 
@@ -45,6 +48,10 @@
     press('mode', mode); press('speed', speed); press('course', course);
     $('speed').hidden = !falling;
     $('lead').textContent = falling ? Fall.SPEEDS[speed].about : '答えを自分で入力します。10問で1組、時間の制限はありません。';
+    const weak = Weak.steps(store.data.weak), names = weak.slice(0, 3).map((s) => `「${s.title}」`).join('');
+    $('weak').disabled = !weak.length;
+    $('weak').replaceChildren(el('b', '', `苦手な問題だけの${falling ? FALL_COUNT : COUNT}問`),
+      el('span', '', weak.length ? names + (weak.length > 3 ? `ほか${weak.length - 3}段階` : '') : '間違えた段階が、ここに集まります。'));
     const row = (step) => {
       const li = el('li'), b = el('button'), best = el('span', 'best');
       const total = falling ? FALL_COUNT : COUNT, rec = falling ? store.data.fall[`${step.id}/${speed}`] : store.data.best[step.id];
@@ -74,7 +81,13 @@
     if (b) { store.data.prefs[id] = b.dataset.v; store.save(); home(); }
   });
 
-  const newSet = (step, n) => D.makeSet(step, n, D.seeded(crypto.getRandomValues(new Uint32Array(1))[0]));
+  $('weak').addEventListener('click', () => play(WEAK));
+
+  function newSet(step, n) {
+    const rng = D.seeded(crypto.getRandomValues(new Uint32Array(1))[0]);
+    return step === WEAK ? D.makeMixed(store.data.weak, n, rng) : D.makeSet(step, n, rng);
+  }
+  function mark(step, p, ok) { store.data.weak = Weak.after(store.data.weak, p.step, ok, step === WEAK); store.save(); }
   function countSlip(kind) { store.data.slips[kind] = (store.data.slips[kind] || 0) + 1; store.save(); }
 
   // `list`: problems to do again (no record is kept, and they wait at the line)
@@ -98,14 +111,15 @@
     const speed = list ? 'wait' : store.data.prefs.speed;
     show('fall');
     game = Fall.start({
-      list: list || newSet(step, FALL_COUNT), speed, weight: step.weight,
+      list: list || newSet(step, FALL_COUNT), speed, weightOf: (p) => stepOf(p).weight,
       onProgress: drawDots,
       onSlip: (kind) => { if (!list) countSlip(kind); },
+      onMark: (p, ok) => { if (!list) mark(step, p, ok); },
       onEnd(r) {
         game = null;
         const right = r.marks.filter(Boolean).length, total = r.marks.length;
         let line = `正解 ${right} / ${total}問、${r.score}点、最大 ${r.maxCombo} コンボ`;
-        if (!list && !Fall.SPEEDS[speed].wait) {
+        if (!list && step !== WEAK && !Fall.SPEEDS[speed].wait) {
           const k = `${step.id}/${speed}`, old = store.data.fall[k];
           if (!old || r.score > old.score) { store.data.fall[k] = { right, score: r.score }; store.saveNow(); if (old) line += '。自己ベストを更新しました'; }
         }
@@ -118,12 +132,13 @@
   let run = null;   // {step, list, i, marks, missed, text, caret, phase: 'input' | 'correct' | 'shown', tries, sec, from, timer, review}
   function start(step, list) {
     run = { step, list: list || newSet(step, COUNT), review: !!list, i: 0, marks: [], missed: [], sec: 0 };
-    buildPad(step.letters);
     show('drill');
     ask();
     $('answer').focus({ preventScroll: true });
   }
   function ask() {
+    const { letters } = stepOf(run.list[run.i]);
+    if (letters !== run.letters) { run.letters = letters; buildPad(letters); }
     Object.assign(run, { text: '', caret: 0, phase: 'input', tries: 0, from: performance.now() });
     $('ask').textContent = run.list[run.i].ask ? run.list[run.i].ask : run.list[run.i].judge === 'factor' ? '次の式を因数分解しなさい。' : run.list[run.i].given ? '式の値を求めなさい。' : '次の式を計算しなさい。';
     const text = problem(run.list[run.i]);
@@ -157,6 +172,7 @@
       stopClock();
       run.phase = 'correct';
       run.marks.push(run.tries === 0);
+      if (!run.review && run.tries === 0) mark(run.step, p, true);
       const firsts = run.marks.length - 1 - run.marks.lastIndexOf(false);   // right at the first try, in a row
       Effects.correct($('answer'), Math.max(1, firsts));
       $('drill').className = 'done correct';
@@ -166,7 +182,7 @@
     } else if (r.status === 'wrong') {
       const tease = Dom.tease(Effects.wrong());
       if (!run.review) countSlip(r.kind);
-      if (++run.tries === 1) { run.missed.push({ p, got: run.text }); note(r); $('feedback').prepend(tease); }
+      if (++run.tries === 1) { if (!run.review) mark(run.step, p, false); run.missed.push({ p, got: run.text }); note(r); $('feedback').prepend(tease); }
       else { stopClock(); run.phase = 'shown'; run.marks.push(false); $('drill').className = 'done'; $('feedback').replaceChildren(tease, Dom.work(p)); }
     } else note(r);
     draw(); drawProgress();
@@ -218,9 +234,9 @@
     // Buttons reached with Tab, and the settings menu, keep their own keys.
     if (e.target.closest && e.target.closest('.top') || (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' '))) return;
     let k = e.key.length === 1 ? Algebra.normalize(e.key) : e.key;
-    if (k === '*') k = run.step.letters.includes('×') ? '×' : '';
-    if (k === 'p' && run.step.letters.includes('±')) k = '±';   // p for plus-minus
-    if (k === 'r' && run.step.letters.includes('√')) k = '√';   // no √ on a keyboard; r for root
+    if (k === '*') k = run.letters.includes('×') ? '×' : '';
+    if (k === 'p' && run.letters.includes('±')) k = '±';   // p for plus-minus
+    if (k === 'r' && run.letters.includes('√')) k = '√';   // no √ on a keyboard; r for root
     if (k === 'Enter') { if (!e.repeat) submit(); }
     else if (k === 'Backspace') edit('back');
     else if (k === 'ArrowLeft') edit('left');
@@ -234,7 +250,7 @@
   function finish() {
     const { step, marks, review, missed } = run, total = marks.length, right = marks.filter(Boolean).length, sec = Math.round(run.sec);
     let line = `1回で正解 ${right} / ${total}問、${clock(sec)}`;
-    if (!review) {
+    if (!review && step !== WEAK) {
       const old = store.data.best[step.id];
       if (!old || right > old.right || (right === old.right && sec < old.sec)) {
         store.data.best[step.id] = { right, sec }; store.saveNow();
@@ -245,15 +261,18 @@
     showResult({ step, right, total, line, missed, review });
   }
   function showResult({ step, right, total, line, missed, review }) {
+    if (!review && step !== WEAK && right === total) { store.data.weak = Weak.cleared(store.data.weak, step.id); store.save(); }
+    const left = Weak.steps(store.data.weak).length;
+    if (!review && step === WEAK) line += left ? `。残りの苦手は${left}段階です` : '。苦手な問題が、なくなりました';
     $('resultTitle').textContent = review ? '直しが終わりました' : `${step.title}: ランク ${D.rank(right, total)}`;
     $('resultLine').textContent = line + '。';
-    const mine = D.PHASES.filter((ph) => ph.course === D.PHASES.find((x) => x.steps.includes(step)).course).flatMap((ph) => ph.steps);
+    const mine = step === WEAK ? [] : D.PHASES.filter((ph) => ph.course === D.PHASES.find((x) => x.steps.includes(step)).course).flatMap((ph) => ph.steps);
     const following = mine[mine.indexOf(step) + 1];
     const acts = [];
     if (missed.length) acts.push(btn(`間違えた${missed.length}問を直す`, () => play(step, missed.map((m) => m.p)), 'btn main'));
-    acts.push(btn('もう一度(新しい問題)', () => play(step), missed.length ? 'btn' : 'btn main'));
+    if (step !== WEAK || left) acts.push(btn('もう一度(新しい問題)', () => play(step), missed.length ? 'btn' : 'btn main'));
     if (following) acts.push(btn(`次の段階「${following.title}」`, () => play(following)));
-    acts.push(btn('段階の一覧', home));
+    acts.push(btn('段階の一覧', home, acts.length ? 'btn' : 'btn main'));
     $('resultActions').replaceChildren(...acts);
     $('missed').replaceChildren();
     if (missed.length) {
@@ -281,9 +300,9 @@
 
   // ---- settings ----
   const seg = $('theme');
-  const mark = () => seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === DojoUI.theme.get())));
-  seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { DojoUI.theme.set(b.dataset.v); mark(); } });
-  mark();
+  const markTheme = () => seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === DojoUI.theme.get())));
+  seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { DojoUI.theme.set(b.dataset.v); markTheme(); } });
+  markTheme();
   const setSound = (v) => { press('sound', v); Effects.setSound(v === 'on'); };
   $('sound').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { store.data.prefs.sound = b.dataset.v; store.save(); setSound(b.dataset.v); } });
   setSound(store.data.prefs.sound);

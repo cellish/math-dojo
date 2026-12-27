@@ -326,3 +326,14 @@ main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 20px 
 .system .brace { font: 300 2.5em/1 "STIX Two Text", "Times New Roman", Times, serif; margin: -.12em .06em 0 0; }
 .steps .given { font-size: 13px; color: var(--sub); } .steps .given .math { font-size: 15px; }
 .steps .system { font-size: .85em; }
+
+/* a set mixed from the weak steps */
+.weak { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; width: 100%; margin: 0 0 26px; padding: 13px 18px; text-align: left; background: var(--sheet); border: 1px solid var(--accent); border-radius: 12px; cursor: pointer; }
+.weak b { font-size: 17px; color: var(--accent); } .weak span { font-size: 14px; color: var(--sub); }
+.weak:hover:enabled { background: var(--key-2); }
+.weak:disabled { border-color: var(--line); background: none; cursor: default; } .weak:disabled b { color: var(--sub); }
+.label { display: block; font: 13px/1.5 "Hiragino Sans", system-ui, sans-serif; color: var(--sub); }
+.panel .label { display: none; }   /* read already, and the room is needed for the explanation */
+@media (max-width: 640px), (max-height: 500px) { .weak { margin-bottom: 18px; padding: 11px 14px; } .weak b { font-size: 16px; } .weak span { font-size: 13px; }
+  .problem .label { display: none; }   /* the line above already says what to do */
+}
