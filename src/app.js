@@ -114,6 +114,7 @@
   }
   function ask() {
     Object.assign(run, { text: '', caret: 0, phase: 'input', tries: 0, from: performance.now() });
+    $('ask').textContent = run.list[run.i].factor ? '次の式を因数分解しなさい。' : run.list[run.i].given ? '式の値を求めなさい。' : '次の式を計算しなさい。';
     $('problem').replaceChildren(problem(run.list[run.i]));
     $('drill').className = '';
     $('feedback').replaceChildren();

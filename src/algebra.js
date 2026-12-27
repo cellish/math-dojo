@@ -162,5 +162,38 @@
     return null;
   }
 
-  return { rat, gcd, root, parse, equal, add, mul, degree, format, normalize, expandedIssue };
+  /* factoredIssue(text) → null when the text is a finished factorization, else why not: 'sum' (not a product),
+   * 'more' (a bracket still factors), 'common' (a bracket has a common factor), 'square' (the same bracket twice),
+   * 'like' (a bracket is not simplified), 'form'. Judges brackets up to second degree, which is all the steps use;
+   * a second-degree bracket with two letters counts as 'more'. The text must be readable by parse(). */
+  function factoredIssue(text) {
+    let s = normalize(text).replace(/^-/, '');
+    const seen = new Set(); let first = true, brackets = 0;
+    while (s) {
+      const m = /^(?:(\d+)|([a-z])(?:\^\d+)?|\(([^()]+)\)(?:\^\d+)?)/.exec(s);
+      if (!m) return /^[+\-]/.test(s) ? 'sum' : 'form';
+      s = s.slice(m[0].length);
+      if (/^[+\-]/.test(s)) return 'sum';
+      if (m[1] && (!first || m[1] === '1')) return 'form';
+      first = false;
+      if (m[2]) { if (seen.has(m[2])) return 'form'; seen.add(m[2]); }
+      if (!m[3]) continue;
+      brackets++;
+      const p = parse(m[3]), cs = [...p.values()], pows = [...p.keys()].map(powsOf), letters = [...new Set(pows.flatMap(Object.keys))];
+      if (p.size < 2) return 'form';
+      if (expandedIssue(m[3])) return 'like';
+      if (cs.some((c) => c.d > 1) || cs.reduce((g, c) => gcd(g, c.n), 0) > 1 || letters.some((v) => pows.every((k) => k[v]))) return 'common';
+      if (degree(p) > 1) {
+        if (letters.length > 1 || degree(p) > 2) return 'more';
+        const v = letters[0], at = (k) => (p.get(k) || { n: 0 }).n, disc = at(v) ** 2 - 4 * at(v + '^2') * at('');
+        if (disc >= 0 && Number.isInteger(Math.sqrt(disc))) return 'more';
+      }
+      const id = [...p].map(([k, c]) => k + ':' + c.n).sort().join();
+      if (seen.has(id)) return 'square';
+      seen.add(id);
+    }
+    return brackets ? null : 'form';
+  }
+
+  return { rat, gcd, factoredIssue, root, parse, equal, add, mul, degree, format, normalize, expandedIssue };
 });

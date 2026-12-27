@@ -136,7 +136,8 @@ with sync_playwright() as pw:
               let text = parts.pop();
               for (const m of (parts[0] || '').matchAll(/([a-z])=(-?\\d+)/g)) text = text.replaceAll(m[1], `(${m[2]})`);
               const a = Algebra.parse(text);
-              return 1 + [...document.querySelectorAll('.choice .math')].findIndex((c) => Algebra.equal(a, Algebra.parse(c.textContent)) === right); }'''
+              const factor = [...document.querySelectorAll('.choice .math')].every((c) => /\\(/.test(c.textContent)) && !/√/.test(text);
+              return 1 + [...document.querySelectorAll('.choice .math')].findIndex((c) => (Algebra.equal(a, Algebra.parse(c.textContent)) && !(factor && Algebra.factoredIssue(c.textContent))) === right); }'''
             pg.click('#speed [data-v=wait]')
             for step in pg.evaluate('Drills.STEPS.map((s) => s.id)'):
                 pg.click('#course [data-v=%s]' % pg.evaluate('(id) => Drills.PHASES.find((p) => p.steps.some((s) => s.id === id)).course', step))
@@ -151,10 +152,14 @@ with sync_playwright() as pw:
                 pg.wait_for_timeout(50); assert pg.evaluate('Effects.count()') == 0, 'no confetti over the explanation'
                 shot('s-' + step)
                 pg.click('#quit')
-            # the longest answer there is, whatever the random problems were
+            # width of every choice over many problems, not just the ones that happened to come up
             pg.click('[data-step=expand-three]')
-            assert pg.evaluate('''() => { const c = document.querySelector('.choice'), m = c.querySelector('.math'); c.className = 'choice longer';
-              Dom.renderMath(m, 'x^2-2xy+y^2-11x+11y-30'); return c.scrollWidth <= c.clientWidth && m.getBoundingClientRect().width <= c.clientWidth - 8 }'''), 'the longest choice must fit'
+            wide = pg.evaluate('''() => { const c = document.querySelector('.choice'), m = c.querySelector('.math'), bad = new Set(), rng = Drills.seeded(9);
+              for (const st of Drills.STEPS) for (let i = 0; i < 60; i++) for (const t of Drills.choices(Drills.makeProblem(st, rng), rng)) {
+                c.className = 'choice' + Fall.sizeOf(t); Dom.renderMath(m, t);
+                if (m.getBoundingClientRect().width > c.clientWidth - 8) bad.add(st.id + ' ' + t); }
+              return [...bad]; }''')
+            assert not wide, wide[:8]
             pg.click('#quit')
             shot('g-home-h1')
             # writing with roots: the keypad and the r key

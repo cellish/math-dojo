@@ -15,6 +15,9 @@ window.Fall = (function () {
   const GAP = 0.6;       // the next problem enters when the one before it has come this far
   const LOCK_MS = 250;   // a double tap must not answer the next problem too
 
+  // Smaller type for long answers, so that four fit side by side on an iPad
+  const sizeOf = (t) => (t.length > 14 ? ' longer' : t.length > 11 ? ' long' : '');
+
   /* start({list, speed, weight, onProgress, onSlip, onEnd}) → {stop} */
   function start(o) {
     const stage = $('stage'), panel = $('panel'), box = $('choices'), pauseBtn = $('pause');
@@ -36,7 +39,7 @@ window.Fall = (function () {
       b.node.classList.add('active');
       options = Drills.choices(b.p, Math.random);
       box.replaceChildren(...options.map((t, i) => {
-        const c = button('', () => answer(i), 'choice' + (t.length > 16 ? ' longer' : t.length > 11 ? ' long' : ''));
+        const c = button('', () => answer(i), 'choice' + sizeOf(t));
         c.append(el('kbd', '', String(i + 1)), math(t));
         return c;
       }));
@@ -172,5 +175,5 @@ window.Fall = (function () {
     return { stop };
   }
 
-  return { SPEEDS, start };
+  return { SPEEDS, sizeOf, start };
 })();

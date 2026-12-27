@@ -1,10 +1,10 @@
 /* Problems and marking for each step. No DOM, no Math.random: the caller passes the random function,
  * so a test (or a daily drill later) can repeat the same problems from a seed. */
 (function (root, factory) {
-  const ns = factory(typeof module === 'object' && module.exports ? require('./algebra.js') : root.Algebra, typeof module === 'object' && module.exports ? require('./steps.js') : root.Steps, typeof module === 'object' && module.exports ? require('./steps-h1.js') : root.StepsH1);
+  const ns = factory(typeof module === 'object' && module.exports ? require('./algebra.js') : root.Algebra, typeof module === 'object' && module.exports ? require('./steps.js') : root.Steps, typeof module === 'object' && module.exports ? require('./steps-h1.js') : root.StepsH1, typeof module === 'object' && module.exports ? require('./steps-factor.js') : root.StepsFactor);
   if (typeof module === 'object' && module.exports) module.exports = ns;
   else root.Drills = ns;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (A, S, H) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (A, S, H, F) {
   'use strict';
 
   function seeded(seed) {   // mulberry32
@@ -50,14 +50,15 @@
       make(rng) { return shuffle(rng, ['x', 'x', 'y', 'y']).map((k) => ({ c: nonzero(rng, 9), v: k })); } },
   ];
 
-  const PHASES = S.PHASES.map((ph) => ({ ...ph, course: 'j1', steps: ph.id === 'like' ? LIKE : ph.steps })).concat(H.PHASES);
-  const COURSES = [{ id: 'j1', title: '中1 文字式' }, { id: 'h1', title: '中3・高1 展開と平方根' }];
+  const PHASES = S.PHASES.map((ph) => ({ ...ph, course: 'j1', steps: ph.id === 'like' ? LIKE : ph.steps })).concat(H.PHASES[0], F.PHASE, H.PHASES.slice(1));
+  const COURSES = [{ id: 'j1', title: '中1 文字式' }, { id: 'h1', title: '中3・高1 展開・因数分解・平方根' }];
   const STEPS = PHASES.flatMap((ph) => ph.steps);
 
   // A problem from steps.js is usable when nothing vanished, its fractions are in lowest terms and three
   // different wrong answers are left. Slips that happen to equal the answer, or an earlier slip, are dropped.
   function usable(q) {
     if (!q) return null;
+    if (q.sets) return usableSets(q);
     for (const f of [q.coprime, q.coprime2]) if (f && A.gcd(f[0], f[1]) !== 1) return null;
     const right = A.parse(q.answer), kept = [], polys = [];
     if (!right.size || (q.grid && (!q.grid.a || !q.grid.b))) return null;
@@ -66,6 +67,18 @@
       if (!A.equal(p, right) && !polys.some((k) => A.equal(k, p))) { kept.push(s); polys.push(p); }
     }
     return kept.length < 3 ? null : { given: q.given, text: q.text, answer: q.answer, slips: kept, grid: q.grid, work: q.work };
+  }
+
+  // Factoring: keep the sets whose three choices are really wrong and all different. Equal values are allowed only
+  // for a choice that is not finished.
+  function usableSets(q) {
+    const right = A.parse(q.answer);
+    const sets = q.sets.filter((set) => {
+      const ps = set.map((s) => A.parse(s.t));
+      return set.every((s, i) => (!A.equal(ps[i], right) || A.factoredIssue(s.t)) && set.every((t, j) => i === j || !A.equal(ps[i], ps[j])));
+    });
+    if (!sets.length) return null;
+    return { factor: true, text: q.text, answer: q.answer, sets, slips: sets.flat().filter((s) => !A.equal(A.parse(s.t), right)), work: q.work };
   }
 
   function makeProblem(step, rng) {
@@ -129,6 +142,7 @@
    * With two kinds of term they form a 2×2 grid (each coefficient appears twice): if every wrong answer were the
    * right one with a single change, the right one could be picked out as "the most alike" without calculating. */
   function choices(p, rng) {
+    if (p.sets) return shuffle(rng, [p.answer, ...pick(rng, p.sets).map((s) => s.t)]);
     if (p.slips) return knownChoices(p, rng);
     const ks = kinds(p.terms), c = ks.map((v) => sum(p.terms, v));
     const write = (list) => A.format(A.parse(textOf(list) || '0'));
@@ -164,6 +178,15 @@
     form: '値は合っています。数を文字の前に書き、かっこや余分な記号のない形にしましょう。',
   };
 
+  const FACTOR_ISSUE = {
+    sum: '値は合っています。式全体を、積の形にしましょう。',
+    more: '値は合っています。かっこの中を、さらに因数分解できます。',
+    common: '値は合っています。かっこの中に、まだくくり出せる共通因数があります。',
+    square: '値は合っています。同じかっこの積は、2乗の形で書きます。',
+    like: '値は合っています。かっこの中を整理しましょう。',
+    form: '値は合っています。数や文字を前に出し、余分な記号のない積の形にしましょう。',
+  };
+
   // Guess the slip, most specific first. `kind` is saved with the record, so never rename one.
   function diagnose(p, got) {
     if (p.slips) {
@@ -173,7 +196,7 @@
         const { keys, a, b, as, bs } = p.grid;
         s = at(as.filter((k) => k.c !== a), keys[0]) || at(bs.filter((k) => k.c !== b), keys[1]) || s;
       }
-      return s ? { kind: s.kind, message: s.m } : { kind: 'calc', message: '計算を見直しましょう。符号と係数を、1つずつ確かめます。' };
+      return s ? { kind: s.kind, message: s.m } : { kind: 'calc', message: p.factor ? '展開して、もとの式にもどるか確かめましょう。' : '計算を見直しましょう。符号と係数を、1つずつ確かめます。' };
     }
     const right = A.parse(p.answer);
     const flipped = p.terms.findIndex((t, i) => A.equal(got, A.parse(textOf(p.terms.map((u, j) => (j === i ? { c: -u.c, v: u.v } : u))))));
@@ -196,8 +219,8 @@
     let got;
     try { got = A.parse(text); } catch (e) { return { status: 'unreadable', message: '式として読めません。記号の続きや、書きかけの所がないか見てください。' }; }
     if (!A.equal(got, A.parse(p.answer))) return Object.assign({ status: 'wrong' }, diagnose(p, got));
-    const issue = A.expandedIssue(text);
-    return issue ? { status: 'unfinished', kind: issue, message: ISSUE[issue] } : { status: 'correct' };
+    const issue = p.factor ? A.factoredIssue(text) : A.expandedIssue(text), say = p.factor ? FACTOR_ISSUE : ISSUE;
+    return issue ? { status: 'unfinished', kind: issue, message: say[issue] } : { status: 'correct' };
   }
 
   const rank = (right, total) => (right === total ? 'S' : right >= total * 0.8 ? 'A' : right >= total * 0.6 ? 'B' : 'C');
