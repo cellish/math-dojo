@@ -1,10 +1,10 @@
 /* Problems and marking for each step. No DOM, no Math.random: the caller passes the random function,
  * so a test (or a daily drill later) can repeat the same problems from a seed. */
 (function (root, factory) {
-  const ns = factory(typeof module === 'object' && module.exports ? require('./algebra.js') : root.Algebra, typeof module === 'object' && module.exports ? require('./steps.js') : root.Steps, typeof module === 'object' && module.exports ? require('./steps-h1.js') : root.StepsH1, typeof module === 'object' && module.exports ? require('./steps-factor.js') : root.StepsFactor, typeof module === 'object' && module.exports ? require('./steps-num.js') : root.StepsNum);
+  const ns = factory(typeof module === 'object' && module.exports ? require('./algebra.js') : root.Algebra, typeof module === 'object' && module.exports ? require('./steps.js') : root.Steps, typeof module === 'object' && module.exports ? require('./steps-h1.js') : root.StepsH1, typeof module === 'object' && module.exports ? require('./steps-factor.js') : root.StepsFactor, typeof module === 'object' && module.exports ? require('./steps-num.js') : root.StepsNum, typeof module === 'object' && module.exports ? require('./steps-j2.js') : root.StepsJ2);
   if (typeof module === 'object' && module.exports) module.exports = ns;
   else root.Drills = ns;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (A, S, H, F, N) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (A, S, H, F, N, J) {
   'use strict';
 
   function seeded(seed) {   // mulberry32
@@ -50,9 +50,18 @@
       make(rng) { return shuffle(rng, ['x', 'x', 'y', 'y']).map((k) => ({ c: nonzero(rng, 9), v: k })); } },
   ];
 
-  const PHASES = [N.NUM, ...S.PHASES, N.EQ].map((ph) => ({ ...ph, course: 'j1', steps: ph.id === 'like' ? LIKE : ph.steps })).concat(H.PHASES[0], F.PHASE, H.PHASES.slice(1));
-  const COURSES = [{ id: 'j1', title: '中1' }, { id: 'h1', title: '中3・高1' }];
+  // like-two is second-year work; it keeps its old id, and so its records
+  const later = LIKE.find((s) => s.id === 'like-two'), inCourse = (course, ...phases) => phases.map((ph) => ({ ...ph, course }));
+  const PHASES = [
+    ...inCourse('j1', N.NUM, ...S.PHASES.map((ph) => (ph.id === 'like' ? { ...ph, steps: LIKE.filter((s) => s !== later) } : ph)), N.EQ),
+    ...inCourse('j2', { ...J.EXPR, steps: [later, ...J.EXPR.steps] }, J.SYS, J.FN),
+    H.PHASES[0], F.PHASE, ...H.PHASES.slice(1),
+  ];
+  const COURSES = [{ id: 'j1', title: '中1' }, { id: 'j2', title: '中2' }, { id: 'h1', title: '中3・高1' }];
   const STEPS = PHASES.flatMap((ph) => ph.steps);
+
+  // An answer to p as something that A.equal() can compare
+  const read = (p, text) => (p.judge === 'pair' ? A.parsePair(text) : A.parse(text));
 
   // A problem from steps.js is usable when nothing vanished, its fractions are in lowest terms and three
   // different wrong answers are left. Slips that happen to equal the answer, or an earlier slip, are dropped.
@@ -60,18 +69,19 @@
     if (!q) return null;
     if (q.sets) return usableSets(q);
     for (const f of [q.coprime, q.coprime2]) if (f && A.gcd(f[0], f[1]) !== 1) return null;
-    const right = A.parse(q.answer), kept = [], polys = [];
+    const right = read(q, q.answer), kept = [], polys = [];
     if (!right.size || (q.grid && (!q.grid.a || !q.grid.b))) return null;
     for (const s of q.slips) {
-      const p = A.parse(s.t);
+      const p = read(q, s.t);
       if (!A.equal(p, right) && !polys.some((k) => A.equal(k, p))) { kept.push(s); polys.push(p); }
     }
-    return kept.length < 3 ? null : { judge: q.judge, ask: q.ask, unknown: q.unknown, given: q.given, text: q.text, answer: q.answer, slips: kept, grid: q.grid, work: q.work };
+    return kept.length < 3 ? null : { judge: q.judge, ask: q.ask, unknown: q.unknown, given: q.given, note: q.note, text: q.text, answer: q.answer, slips: kept, grid: q.grid, work: q.work };
   }
 
   /* judge: how the form of an answer is judged. 'factor' and 'prime' want a finished product; 'solve' wants the value of the
-   * unknown; without one, a finished sum. */
-  const issueOf = (p, text) => (p.judge === 'factor' ? A.factoredIssue(text) : p.judge === 'prime' ? A.primeIssue(text) : A.expandedIssue(text));
+   * unknown, 'pair' the values of x and y, 'line' what the unknown equals; without one, a finished sum. */
+  const issueOf = (p, text) => (p.judge === 'factor' ? A.factoredIssue(text) : p.judge === 'prime' ? A.primeIssue(text)
+    : p.judge === 'pair' ? A.normalize(text).replace(/^\((.*,.*)\)$/, '$1').split(',').map(A.expandedIssue).find(Boolean) || null : A.expandedIssue(text));
 
   // Products: keep the sets whose three choices are really wrong and all different. Equal values are allowed only
   // for a choice that is not finished.
@@ -102,7 +112,7 @@
     const out = [], seen = new Set();
     while (out.length < count) {
       const p = makeProblem(step, rng);
-      const id = `${p.given || ''}:${p.text}`;
+      const id = `${p.given || ''}:${p.note || ''}:${p.text}`;
       if (seen.has(id)) continue;
       seen.add(id); out.push(p);
     }
@@ -128,10 +138,10 @@
         return pick(rng, real.length && rng() < 0.75 ? real : fill.filter(ok)).c;
       };
       const a = wrong(g.as, g.near[0], g.a), b = wrong(g.bs, g.near[1], g.b);
-      const right = A.parse(p.answer), grid = [g.text(a, g.b), g.text(g.a, b), g.text(a, b)];
+      const right = read(p, p.answer), grid = [g.text(a, g.b), g.text(g.a, b), g.text(a, b)];
       // A wrong shape is crossed with the number it still shows, so that both shapes appear twice
       if (g.alts.length && rng() < 0.4) {
-        const w = pick(rng, g.alts), [a2, b2] = w.vary === 'a' ? [a, g.b] : [g.a, b], list = [g.text(a2, b2), w.f(g.a, g.b), w.f(a2, b2)], all = [right, ...list.map(A.parse)];
+        const w = pick(rng, g.alts), [a2, b2] = w.vary === 'a' ? [a, g.b] : [g.a, b], list = [g.text(a2, b2), w.f(g.a, g.b), w.f(a2, b2)], all = [right, ...list.map((t) => read(p, t))];
         if (all.every((x, i) => all.every((y, j) => i === j || !A.equal(x, y)))) return shuffle(rng, [p.answer, ...list]);
       }
       return shuffle(rng, [p.answer, ...grid]);
@@ -200,9 +210,9 @@
   // Guess the slip, most specific first. `kind` is saved with the record, so never rename one.
   function diagnose(p, got) {
     if (p.slips) {
-      let s = p.slips.find((k) => A.equal(A.parse(k.t), got));
+      let s = p.slips.find((k) => A.equal(read(p, k.t), got));
       if (p.grid && (!s || s.kind === 'calc')) {   // one coefficient may be a known slip while the other is off as well
-        const at = (list, key) => { const c = got.get(key); return c && list.find((k) => { const r = typeof k.c === 'number' ? A.rat(k.c) : k.c; return r.n === c.n && r.d === c.d; }); };
+        const at = (list, key) => { const have = got.get(key), c = have && A.rat(have.n * (p.grid.over || 1), have.d); return c && list.find((k) => { const r = typeof k.c === 'number' ? A.rat(k.c) : k.c; return r.n === c.n && r.d === c.d; }); };
         const { keys, a, b, as, bs } = p.grid;
         s = at(as.filter((k) => k.c !== a), keys[0]) || at(bs.filter((k) => k.c !== b), keys[1]) || s;
       }
@@ -228,14 +238,14 @@
    * Only 'wrong' counts as a miss: the other two are about writing, not about the calculation. */
   function check(p, text) {
     let got;
-    try { got = A.parse(text); } catch (e) { return { status: 'unreadable', message: '式として読めません。記号の続きや、書きかけの所がないか見てください。' }; }
-    if (p.unknown && A.degree(got) > 0) return { status: 'unreadable', message: `${p.unknown} の値を、数だけで答えます。` };
-    if (!A.equal(got, A.parse(p.answer))) return Object.assign({ status: 'wrong' }, diagnose(p, got));
+    try { got = read(p, text); } catch (e) { if (p.judge === 'pair') return { status: 'unreadable', message: 'x の値、y の値の順に、「2,-3」のように , で区切って書きます。' }; return { status: 'unreadable', message: '式として読めません。記号の続きや、書きかけの所がないか見てください。' }; }
+    if (p.judge === 'solve' && A.degree(got) > 0) return { status: 'unreadable', message: `${p.unknown} の値を、数だけで答えます。` };
+    if (!A.equal(got, read(p, p.answer))) return Object.assign({ status: 'wrong' }, diagnose(p, got));
     const issue = issueOf(p, text), say = p.judge === 'factor' ? FACTOR_ISSUE : p.judge === 'prime' ? PRIME_ISSUE : ISSUE;
     return issue ? { status: 'unfinished', kind: issue, message: say[issue] } : { status: 'correct' };
   }
 
   const rank = (right, total) => (right === total ? 'S' : right >= total * 0.8 ? 'A' : right >= total * 0.6 ? 'B' : 'C');
 
-  return { COURSES, PHASES, STEPS, seeded, makeProblem, makeSet, explain, issueOf, choices, check, rank };
+  return { COURSES, PHASES, STEPS, seeded, makeProblem, makeSet, explain, read, issueOf, choices, check, rank };
 });

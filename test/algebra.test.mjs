@@ -57,6 +57,15 @@ test('小数・累乗の符号・素因数分解', () => {
   assert.equal(D.check(p, 'x').status, 'unreadable');
 });
 
+test('単項式でわる・2つの数の答え', () => {
+  assert.ok(eq('12x^2y÷(-4x)', '-3xy') && eq('6x^2×(-2y)÷(3x)', '-4xy') && eq('(6x^2+9x)÷(3x)', '2x+3'));
+  for (const t of ['x÷y', '3÷x', 'x÷(x+1)']) assert.throws(() => A.parse(t), t);
+  assert.ok(A.equal(A.parsePair('2,-3'), A.parsePair('(4/2,−3)')) && !A.equal(A.parsePair('2,-3'), A.parsePair('-3,2')));
+  const p = D.makeProblem(D.STEPS.find((s) => s.id === 'sys-add'), D.seeded(4));
+  for (const t of ['2', '2,', 'x,3', '1,2,3']) assert.equal(D.check(p, t).status, 'unreadable', t);
+  assert.equal(D.check(p, `(${p.answer})`).status, 'correct');
+});
+
 test('÷ と分数の書き方', () => {
   assert.ok(eq('x÷(-5)', '-x/5'));
   assert.ok(eq('3×x÷5', '3/5x'));
@@ -67,9 +76,9 @@ test('÷ と分数の書き方', () => {
 
 test('1組の問題は重ならず、同じ種なら同じ問題になる', () => {
   for (const step of D.STEPS) {
-    const a = D.makeSet(step, 10, D.seeded(7)).map((p) => p.given + p.text);
+    const a = D.makeSet(step, 10, D.seeded(7)).map((p) => p.given + p.note + p.text);
     assert.equal(new Set(a).size, 10);
-    assert.deepEqual(a, D.makeSet(step, 10, D.seeded(7)).map((p) => p.given + p.text));
+    assert.deepEqual(a, D.makeSet(step, 10, D.seeded(7)).map((p) => p.given + p.note + p.text));
   }
 });
 

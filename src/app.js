@@ -52,7 +52,7 @@
       if (rec) best.append(el('b', '', D.rank(rec.right, total)), falling ? `${rec.score}点` : `${rec.right}/${total} ${clock(rec.sec)}`);
       else if (falling && Fall.SPEEDS[speed].wait) best.textContent = '';
       else best.textContent = 'まだ記録なし';
-      b.append(el('span', 'name', step.title), problem({ given: step.given, text: step.example }), best);
+      b.append(el('span', 'name', step.title), problem({ given: step.given, note: step.note, text: step.example }), best);
       b.addEventListener('click', () => play(step));
       b.dataset.step = step.id;
       li.append(b);
@@ -129,7 +129,7 @@
     const text = problem(run.list[run.i]);
     $('problem').replaceChildren(text);
     Dom.fit([[text, $('problem')]]);
-    renderMath($('eqsign'), Dom.answerText(run.list[run.i], '') || '=');
+    renderMath($('eqsign'), run.list[run.i].judge === 'pair' ? '(x,y)=' : Dom.answerText(run.list[run.i], '') || '=');
     $('drill').className = '';
     $('feedback').replaceChildren();
     draw(); drawProgress();
@@ -203,7 +203,7 @@
     const power = (n) => { const b = el('span'); b.append('□', el('sup', '', n)); return b; };
     const letter = (s) => {
       if (s === '^') return key(power('n'), () => insert('^'), 'math', '累乗');
-      const k = key('√×'.includes(s) ? s : el('i', '', s), () => insert(s), 'math'); if (!s) k.style.visibility = 'hidden'; return k; };
+      const k = key('√×,'.includes(s) ? s : el('i', '', s), () => insert(s), 'math'); if (!s) k.style.visibility = 'hidden'; return k; };
     const enter = key('答える', submit, 'enter'); enter.id = 'enter';
     $('pad').replaceChildren(
       put('7'), put('8'), put('9'), letter(L[0]), letter(L[1]),
@@ -224,7 +224,7 @@
     else if (k === 'Backspace') edit('back');
     else if (k === 'ArrowLeft') edit('left');
     else if (k === 'ArrowRight') edit('right');
-    else if (/^[0-9a-z√×+\-()^/]$/.test(k)) insert(k);
+    else if (/^[0-9a-z√×,+\-()^/]$/.test(k)) insert(k);
     else return;
     e.preventDefault();
   });

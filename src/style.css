@@ -319,3 +319,10 @@ main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 20px 
   .pad button { min-height: 40px; } .problem { font-size: 28px; margin: 2px 0 4px; } .answer-row { font-size: 27px; } .feedback { margin-top: 6px; } .sheet { padding: 7px 14px; }
   .choices.stack .choice { height: 40px; padding: 0 8px; font-size: 21px; } main { padding-bottom: 8px; }
 }
+
+/* two equations with a brace in front */
+.system { display: inline-flex; align-items: center; }
+.system .both { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.35; }
+.system .brace { font: 300 2.5em/1 "STIX Two Text", "Times New Roman", Times, serif; margin: -.12em .06em 0 0; }
+.steps .given { font-size: 13px; color: var(--sub); } .steps .given .math { font-size: 15px; }
+.steps .system { font-size: .85em; }

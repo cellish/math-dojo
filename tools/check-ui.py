@@ -53,13 +53,14 @@ with sync_playwright() as pw:
         pg.goto(URL)
         assert not errors, errors
         shot('1home')
+        pg.evaluate('(() => { const make = Drills.makeSet; Drills.makeSet = (...a) => (window.asked = make(...a)); })()')   # the problems of the running set
 
         if 'play' in parts:
             # ---- falling: 'normal' speed ----
             PICK = '''(right) => { const a = Algebra.parse(document.querySelector('.block.active:not(.hit)').textContent);
               const all = [...document.querySelectorAll('.choice')];
               return 1 + all.findIndex((c) => Algebra.equal(a, Algebra.parse(c.querySelector('.math').textContent)) === right); }'''
-            pg.click('#speed [data-v=normal]')
+            pg.click('#course [data-v=j2]'); pg.click('#speed [data-v=normal]')
             pg.click('[data-step=like-two]')
             pg.wait_for_timeout(9600)   # long enough for the second problem to enter
             assert fits(), 'the falling screen must fit'
@@ -180,7 +181,9 @@ with sync_playwright() as pw:
             assert pg.evaluate("document.documentElement.dataset.theme") == 'dark'
         if 'steps' in parts:
             # ---- every step: one right, one wrong (the longest explanation must fit) ----
-            SOLVE_ANY = '''(right) => { const q = document.querySelector('.block.active:not(.hit)'), judge = q.dataset.judge;
+            SOLVE_ANY = '''(right) => { const q = document.querySelector('.block.active:not(.hit)'), judge = q.dataset.judge, now = asked[document.querySelectorAll('#progress i.good, #progress i.miss').length];
+              // Two-number answers and problems in words: the app's own marking, which the tests in test/ check on its own
+              if (now.note || ['pair', 'line'].includes(judge)) return 1 + [...document.querySelectorAll('.choice .math')].findIndex((c) => (Drills.check(now, c.textContent.replace(/[a-z]=/g, '').replace(/、/g, ',').replace(/−/g, '-')).status === 'correct') === right);
               const parts = [...q.querySelectorAll('.math')].map((m) => m.textContent.replace(/、/g, ',').replace(/−/g, '-'));
               let text = parts.pop();
               for (const m of (parts[0] || '').matchAll(/([a-z])=(-?\\d+)/g)) text = text.replaceAll(m[1], `(${m[2]})`);
@@ -241,6 +244,11 @@ with sync_playwright() as pw:
             pg.click('#pad button:has-text("×")'); pg.keyboard.type('*'.join(f[1:])); shot('g-write-prime')
             pg.keyboard.press('Enter'); assert '正解' in pg.inner_text('#feedback'), f
             pg.click('#quit')
+            pg.click('#course [data-v=j2]'); shot('g-home-j2'); pg.click('[data-step=sys-paren]'); assert pg.inner_text('#eqsign').replace(' ', '') == '(x、y)=', pg.inner_text('#eqsign')
+            x, y = pg.evaluate('asked[0].answer').split(',')
+            pg.keyboard.type(x); pg.keyboard.press('Enter'); assert '区切って' in pg.inner_text('#feedback')
+            pg.click('#pad button:has-text(",")'); pg.keyboard.type(y); shot('g-write-pair'); assert fits(); pg.keyboard.press('Enter'); assert '正解' in pg.inner_text('#feedback'); pg.click('#quit')
+            pg.click('[data-step=fn-two]'); pg.keyboard.type(pg.evaluate('asked[0].answer')); shot('g-write-line'); assert fits(); pg.keyboard.press('Enter'); assert '正解' in pg.inner_text('#feedback'); pg.click('#quit')
             pg.click('#course [data-v=h1]'); pg.click('[data-step=root-conj]')
             ans = pg.evaluate("Algebra.format(Algebra.parse(document.querySelector('#problem').textContent))")
             pg.keyboard.type('('); pg.click('#pad button:has-text("√")'); pg.keyboard.type('5+r2)/3'); shot('g-write')

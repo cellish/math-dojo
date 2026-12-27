@@ -65,6 +65,17 @@
     const d = low.get('');
     return mul(top, new Map([['', rat(d.d, d.n)]]));
   }
+  /* p divided by one term, 12x^2y/(4xy): only when the letters divide */
+  function overTerm(p, d) {
+    const [k, c] = [...d][0], low = powsOf(k), r = new Map();
+    if (d.size !== 1 || surdOf(k) > 1) throw new Error('cannot divide');
+    for (const [k1, c1] of p) {
+      const top = powsOf(k1);
+      for (const [v, e] of Object.entries(low)) if ((top[v] = (top[v] || 0) - e) < 0) throw new Error('cannot divide');
+      addTo(r, keyOf(top) + (surdOf(k1) > 1 ? '√' + surdOf(k1) : ''), rat(c1.n * c.d, c1.d * c.n));
+    }
+    return r;
+  }
   function equal(a, b) {
     if (a.size !== b.size) return false;
     for (const [k, c] of a) { const o = b.get(k); if (!o || o.n !== c.n || o.d !== c.d) return false; }
@@ -101,7 +112,7 @@
     function term() {
       let p = factor();
       while (i < s.length && !/[+\-)]/.test(s[i])) {
-        if (s[i] === '/') { i++; p = mul(p, inverse(factor())); }
+        if (s[i] === '/') { i++; const d = factor(); p = degree(d) ? overTerm(p, d) : mul(p, inverse(d)); }
         else { if (s[i] === '*') i++; p = mul(p, factor()); }
       }
       return p;
@@ -116,6 +127,13 @@
     const p = expr();
     if (i < s.length) fail();
     return p;
+  }
+
+  /* Two numbers with a comma between, (2,-3) or 2,-3: kept as 2x-3y, so that equal() compares both. */
+  function parsePair(text) {
+    const s = normalize(text).replace(/、/g, ','), m = /^\((.*,.*)\)$/.exec(s), two = (m ? m[1] : s).split(',').map(parse);
+    if (two.length !== 2 || two.some(degree)) throw new Error('not two numbers');
+    return add(mul(two[0], new Map([['x', rat(1)]])), mul(two[1], new Map([['y', rat(1)]])));
   }
 
   /* format(poly) → text: higher degree first, then alphabetical, constants last. */
@@ -211,5 +229,5 @@
     return null;
   }
 
-  return { rat, gcd, factoredIssue, primeIssue, root, parse, equal, add, mul, degree, format, normalize, expandedIssue };
+  return { rat, gcd, factoredIssue, primeIssue, root, parse, parsePair, equal, add, mul, degree, format, normalize, expandedIssue };
 });

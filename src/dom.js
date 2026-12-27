@@ -21,6 +21,12 @@ window.Dom = (function () {
     function run(to, i, end) {
       const start = i;
       while (i < end) {
+        // ÷(3x): written without brackets by hand, though ÷3x could be read as (÷3)×x
+        if (caretAt < 0 && text[i - 1] === '÷' && /^\(\d*[a-z][a-z\d^]*\)/.test(text.slice(i, end))) {
+          const stop = text.indexOf(')', i);
+          to.append(sign('(')); run(to, i + 1, stop); to.append(sign(')')); i = stop + 1;
+          continue;
+        }
         // ÷(1/4): the brackets keep the text unambiguous; a stacked fraction does not need them
         if (caretAt < 0 && /^\(\d+\/\d+\)/.test(text.slice(i, end))) {
           const stop = text.indexOf(')', i);
@@ -63,13 +69,28 @@ window.Dom = (function () {
 
 
   // The answer to an equation is shown as x=3, though only 3 is chosen or typed
-  const answerText = (p, t) => (p.unknown ? p.unknown + '=' : '') + t;
+  const answerText = (p, t) => { const v = p.unknown ? p.unknown.split(',') : []; return v.length === 2 ? t.split(',').map((n, i) => `${v[i]}=${n}`).join(',') : (v.length ? v[0] + '=' : '') + t; };
+
+  // Words with maths in braces: '点 {(3,-1)} を通る'
+  function words(text) {
+    const line = el('span', 'given');
+    text.split(/[{}]/).forEach((s, i) => line.append(i % 2 ? math(s) : s));
+    return line;
+  }
 
   // A whole question: "x = −3 のとき" above the expression when values are given
   function problem(p) {
     const box = el('span', 'question');
     if (p.given) { const g = el('span', 'given'); g.append(math(p.given), ' のとき'); box.append(g); }
-    box.append(math(p.text));
+    if (p.note) box.append(words(p.note));
+    const lines = p.text.split(';');
+    if (lines.length === 1) box.append(math(p.text));
+    else {   // two equations, held together by a brace
+      const sys = el('span', 'system'), both = el('span', 'both');
+      const brace = el('span', 'brace', '{'); brace.setAttribute('aria-hidden', 'true');
+      both.append(math(lines[0]), sign(';'), math(lines[1]));
+      sys.append(brace, both); box.append(sys);
+    }
     return box;
   }
 
