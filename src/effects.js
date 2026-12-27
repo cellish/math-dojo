@@ -161,6 +161,27 @@ window.Effects = (function () {
     { text: 'たいぎゃ うれしかー!', from: '熊本' },
     { text: 'わっぜ うれしかー!', from: '鹿児島' },
     { text: 'でーじ うれしいさー!', from: '沖縄' },
+    { text: 'さいこうー!', from: '' },
+    { text: 'かんぺきー!', from: '' },
+    { text: 'うれしすぎるー!', from: '' },
+    { text: 'すんげー うれしいべー!', from: '福島' },
+    { text: 'なっから うれしいー!', from: '群馬' },
+    { text: 'ばか うれしいてー!', from: '新潟' },
+    { text: 'ごっつい うれしいちゃー!', from: '富山' },
+    { text: 'がんこ うれしいわいねー!', from: '石川' },
+    { text: 'ひっで うれしいざー!', from: '福井' },
+    { text: 'がんこ うれしいだよー!', from: '静岡・遠州' },
+    { text: 'どえらい うれしいわー!', from: '岐阜' },
+    { text: 'むっちゃ うれしいやんー!', from: '三重' },
+    { text: 'えらい うれしおすー!', from: '京都' },
+    { text: 'ごっつ うれしいわー!', from: '兵庫' },
+    { text: 'やにこう うれしいわー!', from: '和歌山' },
+    { text: 'まげに うれしいわー!', from: '島根・出雲' },
+    { text: 'ごっつい うれしいじょー!', from: '徳島' },
+    { text: 'がいに うれしいわー!', from: '香川' },
+    { text: 'いじで うれしかー!', from: '長崎・佐世保' },
+    { text: 'しんけん うれしいっちゃー!', from: '大分' },
+    { text: 'てげ うれしいっちゃー!', from: '宮崎' },
   ];
   // "Good luck!", said when a set starts
   const STARTS = [
@@ -182,21 +203,40 @@ window.Effects = (function () {
     { text: 'がまだせー!', from: '熊本' },
     { text: 'きばいやんせー!', from: '鹿児島' },
     { text: 'ちばりよー!', from: '沖縄' },
+    { text: 'ファイトー!', from: '' },
+    { text: 'いってみよー!', from: '' },
+    { text: 'よーい、スタート!', from: '' },
+    { text: 'いざ、しょうぶー!', from: '' },
+    { text: 'じゅんびは いいかー?', from: '' },
+    { text: 'けっぱれじゃー!', from: '青森・津軽' },
+    { text: 'がんばれのー!', from: '山形・庄内' },
+    { text: 'がんばっぺよー!', from: '茨城' },
+    { text: 'がんばるべえー!', from: '群馬' },
+    { text: 'がんばりゃーよ!', from: '岐阜' },
+    { text: 'がんばってなー!', from: '三重' },
+    { text: 'きばりやー!', from: '滋賀' },
+    { text: 'がんばりよしー!', from: '和歌山' },
+    { text: 'がんばんなれー!', from: '鳥取' },
+    { text: 'がんばられー!', from: '岡山' },
+    { text: 'がんばりまいよー!', from: '香川' },
+    { text: 'がんばんなはいやー!', from: '愛媛' },
+    { text: 'がんばっちょくれー!', from: '大分' },
+    { text: 'きばんないよー!', from: '宮崎' },
   ];
   /* Teasing after a mistake, in four levels: it grows with the mistakes in the set. What grows is how cocky the problems
    * get; at no level is the player called stupid. Short enough for one line. */
   const lines = (levels) => levels.map((l) => l.map((text) => ({ text, from: '' })));
   const TEASES = lines([
-    ['あれれー?', 'おやおやー?', 'ざんねーん!', 'もしかして、手が すべった?', 'えっ、それで いいのー?', 'おしい、かもねー?'],
-    ['ひっかかったー!', 'ワナに かかったねー!', 'くやしい? くやしいよねー?', 'いまの、サービス問題 だったのになー!', 'その答え、まってましたー!', 'まだまだ だねー!'],
-    ['また ひっかかったー! やったー!', 'ふふーん、問題チームの かちー!', 'そろそろ 本気 だしていいよー?', 'こっちは まだ 半分の力 だよー?', 'ねえねえ、いま どんな きもちー?', 'わらいが とまりませーん!'],
-    ['問題チーム、祝勝会 はじめまーす!', 'もう 目を つぶってても かてるー!', 'まけかたを わすれちゃったー!', 'トロフィー、もらって いいですかー?', 'わーっはっはっは! むてきー!', 'とめられるものなら とめてみてー!'],
+    ['あれれー?', 'おやおやー?', 'ざんねーん!', 'もしかして、手が すべった?', 'えっ、それで いいのー?', 'おしい、かもねー?', 'ありゃりゃー?', 'どんまーい、かもー?', 'いま、よそみ してた?', 'ほほーう、そうきたかー!', 'おっとっとー?', 'いまのは 練習 だよねー?', 'あわてない、あわてなーい!'],
+    ['ひっかかったー!', 'ワナに かかったねー!', 'くやしい? くやしいよねー?', 'いまの、サービス問題 だったのになー!', 'その答え、まってましたー!', 'まだまだ だねー!', 'はい、いただきましたー!', 'そっちじゃ ないんだよなー!', 'へっへーん、こっちだよー!', 'ちょっと 油断 したでしょー?', 'その顔が みたかったー!', 'つぎも だまされて くれる?', 'きょうも いい ひっかかりっぷり!'],
+    ['また ひっかかったー! やったー!', 'ふふーん、問題チームの かちー!', 'そろそろ 本気 だしていいよー?', 'こっちは まだ 半分の力 だよー?', 'ねえねえ、いま どんな きもちー?', 'わらいが とまりませーん!', 'おかわり、いただきましたー!', 'こっちの 作戦どおりー!', '片手だけで じゅうぶーん!', 'ばんざーい、また かったー!', 'おーい、本気は まだー?', 'はなうた うたっちゃおー!', 'うれしくて スキップしちゃうー!'],
+    ['問題チーム、祝勝会 はじめまーす!', 'もう 目を つぶってても かてるー!', 'まけかたを わすれちゃったー!', 'トロフィー、もらって いいですかー?', 'わーっはっはっは! むてきー!', 'とめられるものなら とめてみてー!', '優勝パレード しゅっぱーつ!', '銅像、たてちゃおうかなー!', 'サインなら あとに してねー!', 'きょうは ごちそう だー!', '映画に なっちゃうかもー!', 'ラスボス 登場ー! がおー!', '号外! 問題チーム、また 勝利!'],
   ]);
   const LATE = lines([
-    ['おそーい!', 'もしもーし?', 'じかんぎれー!'],
-    ['まちくたびれたー!', 'おちゃ のんでた?', 'もしもーし、おきてるー?'],
-    ['おひるね しちゃったよー!', 'カタツムリに ぬかれたよー!', 'ゆっくり おちたのになー?'],
-    ['まってる あいだに 年を こしたよー!', '線に ついて、おふろも はいったよー!', 'あくびが とまりませーん!'],
+    ['おそーい!', 'もしもーし?', 'じかんぎれー!', 'タイムアップー!', 'はい、そこまでー!', 'あと ちょっと だったー?'],
+    ['まちくたびれたー!', 'おちゃ のんでた?', 'もしもーし、おきてるー?', 'こっちは もう ついちゃったよー!', 'のんびりさん、みーつけた!', 'かんがえごと してたー?'],
+    ['おひるね しちゃったよー!', 'カタツムリに ぬかれたよー!', 'ゆっくり おちたのになー?', 'おべんとう 食べおわったよー!', '線の うえで おどっちゃうよー!', 'カップめん、のびちゃったー!'],
+    ['まってる あいだに 年を こしたよー!', '線に ついて、おふろも はいったよー!', 'あくびが とまりませーん!', 'まちすぎて ひげが はえたー!', '答えは 郵便で おくってねー!', '化石に なっちゃう ところー!'],
   ]);
   const PER_LEVEL = 2;   // this many mistakes, then the next level
   let mistakes = 0;
@@ -213,20 +253,71 @@ window.Effects = (function () {
     bits.length = 0;   // the petals of the last set do not fall into the next one
     turn = 0; mistakes = 0;   // every set starts from the first chord and the mildest tease
     const c = draw(STARTS);
+    clearTimeout(shout); damp();
     audio();   // before the voice: speech that starts first can keep the page's own sound from starting on an iPhone
     say(c.text);
     return c;
   }
+  // ---- the end of a set ----
+  // Noise made once: a cymbal, and applause (hundreds of single claps that thin out)
+  let noises = null;
+  function makeNoises() {
+    const rate = ctx.sampleRate, make = (sec, fill) => { const b = ctx.createBuffer(1, Math.ceil(sec * rate), rate); fill(b.getChannelData(0)); return b; };
+    noises = { of: ctx,
+      crash: make(2.2, (d) => { let was = 0; for (let i = 0; i < d.length; i++) { const n = Math.random() * 2 - 1, t = i / rate; d[i] = (n - was * 0.8) * 0.5 * (Math.exp(-t * 2.4) * 0.7 + Math.exp(-t * 14) * 0.3) * Math.min(1, (2.2 - t) * 5); was = n; } }),
+      claps: make(3.6, (d) => {
+        for (let k = 0; k < 900; k++) {
+          const t = Math.random() ** 1.5 * 3.4, from = Math.floor(t * rate), vol = (0.1 + Math.random() * 0.22) * Math.min(1, t * 5 + 0.2) * (1 - t / 3.5), len = Math.floor(rate * 0.03), decay = rate * (0.003 + Math.random() * 0.004);
+          let low = 0;
+          for (let i = 0; i < len && from + i < d.length; i++) { low += ((Math.random() * 2 - 1) - low) * 0.45; d[from + i] += low * vol * Math.exp(-i / decay) * 1.6; }
+        }
+      }) };
+  }
+  // F, G and C, wide and in the same key as the chords before them
+  const F = [-19, -7, -3, 0, 5], G = [-17, -5, -1, 2, 7], C = [-24, -12, -5, 0, 4, 7, 12];
+  /* share: the part that was right. 1: the whole fanfare with applause; from 0.6 (rank B): a short one; below: a quiet close. */
+  function finish(share) {
+    if (!audio()) return;
+    if (!noises || noises.of !== ctx) makeNoises();
+    damp();
+    const out = ringing = ctx.createGain(), t0 = ctx.currentTime + 0.03; out.connect(bus);
+    const noise = (name, at, vol) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = noises[name]; g.gain.value = vol; s.connect(g).connect(out); s.start(t0 + at); };
+    const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 2600; soft.connect(out);
+    const voice = (n, at, dur, vol, type, to) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + at;
+      o.type = type; o.frequency.value = 523.25 * 2 ** (n / 12);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.setValueAtTime(vol, t + dur * 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(to); o.start(t); o.stop(t + dur + 0.02);
+    };
+    const brass = (notes, at, dur, vol = 0.075) => notes.forEach((n) => { voice(n, at, dur, vol, 'sawtooth', soft); voice(n + 0.06, at, dur, vol * 0.6, 'sawtooth', soft); });   // two, a little apart: a section, not one player
+    const bells = (notes, at, gap, vol) => notes.forEach((n, i) => { voice(n, at + i * gap, 1.6, vol, 'sine', out); voice(n + 12, at + i * gap, 0.7, vol * 0.4, 'sine', out); });
+    const drum = (at, vol) => { voice(-29, at, 0.45, vol, 'sine', out); voice(-22, at, 0.2, vol * 0.5, 'triangle', out); };
+    if (share === 1) {
+      for (let i = 0; i < 8; i++) drum(i * 0.055, 0.06 + i * 0.03);                        // a roll that grows
+      for (const at of [0, 0.15, 0.3]) brass([-5, -1, 2], at, 0.15);                       // ta-ta-ta
+      brass(C.slice(1, 6), 0.45, 0.42); drum(0.45, 0.4); noise('crash', 0.45, 0.3);         // taa
+      brass(F, 0.85, 0.24); brass(G, 1.07, 0.26); drum(0.85, 0.25); drum(1.07, 0.3); drum(1.2, 0.3);
+      brass(C, 1.35, 2.6, 0.085); drum(1.35, 0.5); noise('crash', 1.35, 0.55); noise('claps', 1.4, 0.8);
+      bells([0, 4, 7, 12, 16, 19, 24], 1.4, 0.08, 0.1);
+    } else if (share >= 0.6) {
+      brass(F, 0, 0.24); brass(G, 0.22, 0.26); drum(0, 0.25); drum(0.22, 0.3);
+      brass(C.slice(1), 0.5, 1.6); drum(0.5, 0.4); noise('crash', 0.5, 0.35);
+      bells([0, 4, 7, 12], 0.55, 0.09, 0.09);
+    } else {
+      bells([-7, -3, 0, 5], 0, 0.05, 0.035); bells([-12, -5, 0, 4], 0.6, 0.06, 0.045);
+    }
+  }
+  let shout = 0;   // the timer of the voice, so that it does not come in after the next set has begun
   /* rankS: shout about the rank first. The letter is spelled out in kana, or some voices read it in English.
    * Returns the cheer it says after that, {text, from}, for the page to show (also when the sound is off). */
   function perfect(rankS = false) {
     const cheer = draw(CHEERS);
-    damp();
     petals(110);
-    setTimeout(() => say((rankS ? 'やったー! エスだ! エス、エス、エスー! ' : '') + cheer.text), 450);   // after the fanfare has started, so neither hides the other
+    clearTimeout(shout);
+    shout = setTimeout(() => say((rankS ? 'やったー! エスだ! エス、エス、エスー! ' : '') + cheer.text), 1650);   // over the last, long chord of the fanfare; style.css (.sss) follows it
     for (const k of [0.2, 0.5, 0.8]) burst(innerWidth * k, innerHeight * 0.45, 70, 950);
-    play([[0, 0, .25, .12], [4, .1, .25, .12], [7, .2, .25, .12], [12, .3, .9, .12], [7, .3, .9, .08], [16, .3, .9, .08]]);
+    finish(1);
     return cheer;
   }
-  return { CHEERS, STARTS, TEASES, LATE, correct, wrong, perfect, begin, audio, output: () => bus, setSound(on) { soundOn = on; }, count: () => bits.length };
+  return { CHEERS, STARTS, TEASES, LATE, correct, wrong, finish, perfect, begin, audio, output: () => bus, setSound(on) { soundOn = on; }, count: () => bits.length };
 })();

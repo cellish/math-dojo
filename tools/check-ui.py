@@ -79,6 +79,11 @@ with sync_playwright() as pw:
               [Effects.TEASES, Effects.LATE].forEach((s) => s.forEach((l, i) => l.forEach((c) => { n.className = 'tease level' + (i + 1); n.textContent = c.text; if (n.offsetHeight > LIMIT) bad.push(c.text); })));
               n.className = 'tease level4'; n.textContent = Effects.TEASES[3][5].text; return bad; }'''.replace('LIMIT', '70' if phone else '50'))   # two lines on a phone
             assert not tall, ('every tease on one line', tall)
+            long = pg.evaluate('''() => { const stage = document.getElementById('stage'), n = Dom.el('p', 'begin'); n.style.animation = 'none'; stage.prepend(n);
+              const bad = Effects.STARTS.filter((c) => { n.replaceChildren(c.text, ...(c.from ? [Dom.el('small', '', c.from)] : [])); return n.offsetHeight > 95 || n.scrollWidth > stage.clientWidth; }).map((c) => c.text);
+              n.remove(); const all = [Effects.STARTS, Effects.CHEERS].map((l) => l.map((c) => c.text + c.from)).concat([Effects.TEASES.flat(), Effects.LATE.flat()].map((l) => l.map((c) => c.text)));
+              return bad.concat(all.flatMap((l) => l.filter((t, i) => l.indexOf(t) !== i))); }''')
+            assert not long, ('every start fits, and nothing is listed twice', long)
             pg.wait_for_timeout(1100); shot('c-wrong4'); assert pg.locator('.choice.right').count() == 1
             assert '2 / 20' in pg.inner_text('#progress')
             assert pg.evaluate(PANEL), 'the explanation must fit'
@@ -96,7 +101,7 @@ with sync_playwright() as pw:
             pg.wait_for_selector('#result:not([hidden])', timeout=3000)
             assert '18 / 20' in pg.inner_text('#resultLine') and '時間切れ' in pg.inner_text('#missed'), pg.inner_text('#resultLine')
             assert '17 コンボ' in pg.inner_text('#resultLine')
-            shot('e-result')
+            shot('e-result'); loud = max((pg.wait_for_timeout(150), pg.evaluate('loud()'))[1] for _ in range(8)); assert 0.3 < loud < 1, ('a fanfare at the end', loud)
             pg.click('#gearMenu > button'); pg.click('#sound [data-v=off]'); pg.keyboard.press('Escape'); silent = pg.evaluate('notes'); drums = pg.evaluate('hits'); quiet = len(pg.evaluate('said'))
             # again, the missed two: they wait at the line
             pg.click('text=間違えた2問を直す')
@@ -122,7 +127,8 @@ with sync_playwright() as pw:
             assert basses == ([-12, -17, -15, -20, -19, -24, -19, -17] * 3)[:20], ('the bass of the canon', basses)
             assert loudest < 1, ('drums and chords together must not clip', loudest)
             pg.wait_for_selector('text=ランク S', timeout=3000)
-            pg.wait_for_timeout(2700); shot('f-perfect'); assert fits(), 'the cheer must fit'
+            loud = max((pg.wait_for_timeout(150), pg.evaluate('loud()'))[1] for _ in range(12)); assert 0.4 < loud < 1, ('the big fanfare', loud)
+            pg.wait_for_timeout(2500); shot('f-perfect'); assert fits(), 'the cheer must fit'
             said = pg.evaluate('said')[quiet:]; assert len(said) == 2 and hello.startswith(said[0]) and said[1].startswith('やったー! エスだ!') and said[1].endswith(pg.evaluate("document.querySelector('.cheer-from').firstChild.data")) and 'やったー! Sだ! SSS!' in pg.inner_text('#cheer'), (said, hello, pg.inner_text('#cheer'))
             assert pg.evaluate("Effects.CHEERS.every((c, i, l) => { const a = Effects.begin(), b = Effects.begin(); return a !== b; })"), 'never the same cheer twice in a row'
             assert pg.evaluate('(Effects.begin(), [...Array(9)].map((_, i) => Effects.wrong(i % 3 === 2).level))') == [1, 1, 2, 2, 3, 3, 4, 4, 4], 'bolder with every second mistake'

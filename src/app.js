@@ -266,6 +266,7 @@
     show('result');
     $('resultTitle').focus({ preventScroll: true });
     $('cheer').hidden = right !== total;
+    if (right !== total) Effects.finish(right / total);
     if (right === total) {
       const said = el('span', 'cheer-from');
       said.append(...cheerNodes(Effects.perfect(!review)));
