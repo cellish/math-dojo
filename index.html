@@ -7,12 +7,12 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f6f4">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16211f">
 <link rel="icon" href="data:,">
-<script src="vendor/dojo-shared/ui/src/store.js?v=15"></script>
-<script src="vendor/dojo-shared/ui/src/theme.js?v=15"></script>
-<script src="vendor/dojo-shared/ui/src/menu.js?v=15"></script>
+<script src="vendor/dojo-shared/ui/src/store.js?v=16"></script>
+<script src="vendor/dojo-shared/ui/src/theme.js?v=16"></script>
+<script src="vendor/dojo-shared/ui/src/menu.js?v=16"></script>
 <script>DojoUI.theme.init({ key: 'dojo.algebra.theme.v1', bg: { light: '#f3f6f4', dark: '#16211f' } });</script>
-<link rel="stylesheet" href="vendor/dojo-shared/ui/src/menu.css?v=15">
-<link rel="stylesheet" href="src/style.css?v=15">
+<link rel="stylesheet" href="vendor/dojo-shared/ui/src/menu.css?v=16">
+<link rel="stylesheet" href="src/style.css?v=16">
 </head>
 <body>
 <header class="top">
@@ -43,7 +43,7 @@
     <p class="tagline">計算を、短い問題でくり返し練習します。</p>
     <div class="modes"><div class="dojo-seg" id="course" role="group" aria-label="範囲"></div></div>
     <div class="modes">
-      <div class="dojo-seg" id="mode" role="group" aria-label="答え方"><button type="button" data-v="fall">落ちてくる問題を4択で</button><button type="button" data-v="write">自分で書く</button></div>
+      <div class="dojo-seg" id="mode" role="group" aria-label="答え方"><button type="button" data-v="fall">落ちてくる問題</button><button type="button" data-v="shoot">答えを撃つ</button><button type="button" data-v="write">自分で書く</button></div>
       <div class="dojo-seg" id="speed" role="group" aria-label="速さ"><button type="button" data-v="wait">じっくり</button><button type="button" data-v="slow">ゆっくり</button><button type="button" data-v="normal">ふつう</button><button type="button" data-v="fast">はやい</button></div>
     </div>
     <p class="lead" id="lead"></p>
@@ -78,19 +78,21 @@
     <div id="missed"></div>
   </section>
 </main>
-<script src="src/algebra.js?v=15"></script>
-<script src="src/steps.js?v=15"></script>
-<script src="src/steps-h1.js?v=15"></script>
-<script src="src/steps-factor.js?v=15"></script>
-<script src="src/steps-num.js?v=15"></script>
-<script src="src/steps-j2.js?v=15"></script>
-<script src="src/steps-quad.js?v=15"></script>
-<script src="src/drills.js?v=15"></script>
-<script src="src/weak.js?v=15"></script>
-<script src="src/dom.js?v=15"></script>
-<script src="src/effects.js?v=15"></script>
-<script src="src/beat.js?v=15"></script>
-<script src="src/fall.js?v=15"></script>
-<script src="src/app.js?v=15"></script>
+<script src="src/algebra.js?v=16"></script>
+<script src="src/steps.js?v=16"></script>
+<script src="src/steps-h1.js?v=16"></script>
+<script src="src/steps-factor.js?v=16"></script>
+<script src="src/steps-num.js?v=16"></script>
+<script src="src/steps-j2.js?v=16"></script>
+<script src="src/steps-quad.js?v=16"></script>
+<script src="src/drills.js?v=16"></script>
+<script src="src/weak.js?v=16"></script>
+<script src="src/dom.js?v=16"></script>
+<script src="src/effects.js?v=16"></script>
+<script src="src/beat.js?v=16"></script>
+<script src="src/round.js?v=16"></script>
+<script src="src/fall.js?v=16"></script>
+<script src="src/shoot.js?v=16"></script>
+<script src="src/app.js?v=16"></script>
 </body>
 </html>

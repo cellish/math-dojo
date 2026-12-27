@@ -134,6 +134,22 @@ window.Effects = (function () {
     burst(r.left + r.width / 2, Math.max(r.top + r.height / 2, 60), big ? 110 : 34, big ? 900 : 560);
     chord(CANON[turn++ % CANON.length], big);
   }
+  // A shot: a tone that falls (or, for the laser, two that rub against each other)
+  function shot(laser) {
+    if (!audio()) return;
+    for (const [from, to, vol] of laser ? [[2600, 500, 0.05], [2630, 520, 0.05]] : [[1500, 260, 0.08]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+      o.type = laser ? 'sawtooth' : 'square'; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + 0.13);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+      o.connect(g).connect(bus); o.start(t); o.stop(t + 0.17);
+    }
+  }
+  // Something big goes up
+  function blast(node) {
+    const r = node.getBoundingClientRect();
+    for (const k of [0.15, 0.5, 0.85]) burst(r.left + r.width * k, r.top + r.height / 2, 60, 900);
+    play([[-29, 0, .5, .3, 'sine'], [-34, .06, .7, .3, 'sine'], [-22, 0, .2, .12, 'triangle']]);
+  }
   /* late: no answer in time. Returns the line it says, {text, level: 1–4, kind}, for the page to show. */
   function wrong(late = false) {
     const level = Math.min(TEASES.length, 1 + Math.floor(mistakes++ / PER_LEVEL)), c = draw((kind ? late ? COMFORTS_LATE : COMFORTS : late ? LATE : TEASES)[level - 1]);
@@ -325,5 +341,5 @@ window.Effects = (function () {
     fanfare();
     return cheer;
   }
-  return { CHEERS, STARTS, TEASES, LATE, COMFORTS, COMFORTS_LATE, correct, wrong, perfect, begin, audio, output: () => bus, setSound(on) { soundOn = on; }, setKind(on) { kind = on; }, count: () => bits.length };
+  return { CHEERS, STARTS, TEASES, LATE, COMFORTS, COMFORTS_LATE, correct, shot, blast, wrong, perfect, begin, audio, output: () => bus, setSound(on) { soundOn = on; }, setKind(on) { kind = on; }, count: () => bits.length };
 })();

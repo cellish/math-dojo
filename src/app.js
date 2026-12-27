@@ -6,19 +6,21 @@
   const D = window.Drills, { el, renderMath, math, problem, button: btn } = window.Dom;
   const FALL_COUNT = 20;
   const WEAK = { id: 'weak', title: '苦手な問題' };   // stands in for a step: a set mixed from the steps in store.data.weak
+  const GAMES = { fall: Fall, shoot: Shoot };
+  const recordKey = (step, mode, speed) => `${step.id}/${mode === 'shoot' ? 'shoot-' : ''}${speed}`;
   const stepOf = (p) => D.STEPS.find((s) => s.id === p.step);
 
   const isPlain = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const store = DojoUI.createStore({
     key: DojoUI.keyName('algebra', 'progress', 1),
-    // best: {stepId: {right, sec}} (writing); fall: {'stepId/speed': {right, score}}; slips: {kind: count}; weak: {stepId: points} (weak.js)
+    // best: {stepId: {right, sec}} (writing); fall: {'stepId/speed': {right, score}} (and 'stepId/shoot-speed'); slips: {kind: count}; weak: {stepId: points} (weak.js)
     defaults: { best: {}, fall: {}, slips: {}, prefs: { mode: 'fall', speed: 'slow', sound: 'on', drums: 'on', miss: 'tease', course: 'j1' } },
     normalize(d) {
       const best = {}, fall = {}, slips = {}, pf = isPlain(d.prefs) ? d.prefs : {};
       for (const [k, v] of Object.entries(isPlain(d.fall) ? d.fall : {})) {
         if (isPlain(v) && Number.isInteger(v.right) && v.right >= 0 && v.right <= FALL_COUNT && Number.isFinite(v.score)) fall[k] = { right: v.right, score: v.score };
       }
-      const prefs = { mode: pf.mode === 'write' ? 'write' : 'fall', speed: pf.speed in Fall.SPEEDS ? pf.speed : 'slow', sound: pf.sound === 'off' ? 'off' : 'on', drums: pf.drums === 'off' ? 'off' : 'on', miss: pf.miss === 'cheer' ? 'cheer' : 'tease', course: D.COURSES.some((c) => c.id === pf.course) ? pf.course : 'j1' };
+      const prefs = { mode: ['write', 'shoot'].includes(pf.mode) ? pf.mode : 'fall', speed: pf.speed in Round.SPEEDS ? pf.speed : 'slow', sound: pf.sound === 'off' ? 'off' : 'on', drums: pf.drums === 'off' ? 'off' : 'on', miss: pf.miss === 'cheer' ? 'cheer' : 'tease', course: D.COURSES.some((c) => c.id === pf.course) ? pf.course : 'j1' };
       for (const [k, v] of Object.entries(isPlain(d.best) ? d.best : {})) {
         if (isPlain(v) && Number.isInteger(v.right) && v.right >= 0 && v.right <= COUNT && Number.isFinite(v.sec)) best[k] = { right: v.right, sec: v.sec };
       }
@@ -44,20 +46,20 @@
     if (game) game.stop();
     document.querySelectorAll('.begin').forEach((n) => n.remove());
     game = null;
-    const { mode, speed, course } = store.data.prefs, falling = mode === 'fall';
+    const { mode, speed, course } = store.data.prefs, falling = mode !== 'write';
     press('mode', mode); press('speed', speed); press('course', course);
     $('speed').hidden = !falling;
-    $('lead').textContent = falling ? Fall.SPEEDS[speed].about : '答えを自分で入力します。10問で1組、時間の制限はありません。';
+    $('lead').textContent = falling ? GAMES[mode].about(speed) : '答えを自分で入力します。10問で1組、時間の制限はありません。';
     const weak = Weak.steps(store.data.weak), names = weak.slice(0, 3).map((s) => `「${s.title}」`).join('');
     $('weak').disabled = !weak.length;
     $('weak').replaceChildren(el('b', '', `苦手な問題だけの${falling ? FALL_COUNT : COUNT}問`),
       el('span', '', weak.length ? names + (weak.length > 3 ? `ほか${weak.length - 3}段階` : '') : '間違えた段階が、ここに集まります。'));
     const row = (step) => {
       const li = el('li'), b = el('button'), best = el('span', 'best');
-      const total = falling ? FALL_COUNT : COUNT, rec = falling ? store.data.fall[`${step.id}/${speed}`] : store.data.best[step.id];
+      const total = falling ? FALL_COUNT : COUNT, rec = falling ? store.data.fall[recordKey(step, mode, speed)] : store.data.best[step.id];
       b.type = 'button';
       if (rec) best.append(el('b', '', D.rank(rec.right, total)), falling ? `${rec.score}点` : `${rec.right}/${total} ${clock(rec.sec)}`);
-      else if (falling && Fall.SPEEDS[speed].wait) best.textContent = '';
+      else if (falling && Round.SPEEDS[speed].wait) best.textContent = '';
       else best.textContent = 'まだ記録なし';
       b.append(el('span', 'name', step.title), problem({ given: step.given, note: step.note, text: step.example }), best);
       b.addEventListener('click', () => play(step));
@@ -95,8 +97,8 @@
   function play(step, list) {
     const node = el('p', 'begin');
     node.append(...cheerNodes(Effects.begin()));
-    if (store.data.prefs.mode === 'fall') {
-      fall(step, list);
+    if (store.data.prefs.mode !== 'write') {
+      pickOne(step, list);
       $('stage').prepend(node);   // behind the problems, and gone by itself
       setTimeout(() => node.remove(), 2200);
     } else {
@@ -105,12 +107,12 @@
     }
   }
 
-  // ---- falling ----
+  // ---- one of four: falling problems, or answers to shoot ----
   let game = null;
-  function fall(step, list) {
-    const speed = list ? 'wait' : store.data.prefs.speed;
+  function pickOne(step, list) {
+    const { mode } = store.data.prefs, speed = list ? 'wait' : store.data.prefs.speed;
     show('fall');
-    game = Fall.start({
+    game = GAMES[mode].start({
       list: list || newSet(step, FALL_COUNT), speed, weightOf: (p) => stepOf(p).weight,
       onProgress: drawDots,
       onSlip: (kind) => { if (!list) countSlip(kind); },
@@ -119,8 +121,8 @@
         game = null;
         const right = r.marks.filter(Boolean).length, total = r.marks.length;
         let line = `正解 ${right} / ${total}問、${r.score}点、最大 ${r.maxCombo} コンボ`;
-        if (!list && step !== WEAK && !Fall.SPEEDS[speed].wait) {
-          const k = `${step.id}/${speed}`, old = store.data.fall[k];
+        if (!list && step !== WEAK && !Round.SPEEDS[speed].wait) {
+          const k = recordKey(step, mode, speed), old = store.data.fall[k];
           if (!old || r.score > old.score) { store.data.fall[k] = { right, score: r.score }; store.saveNow(); if (old) line += '。自己ベストを更新しました'; }
         }
         showResult({ step, right, total, line, missed: r.missed, review: !!list });

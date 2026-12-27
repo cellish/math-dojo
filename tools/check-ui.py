@@ -2,7 +2,7 @@
 
   uv run --with playwright python tools/check-ui.py             all sizes, one after another
   uv run --with playwright python tools/check-ui.py ipad-port   only the named sizes
-  uv run --with playwright python tools/check-ui.py mac:play    only the full play-through (or :steps, every step briefly)
+  uv run --with playwright python tools/check-ui.py mac:play    only the full play-through (or :steps, every step briefly; :shoot, shooting the answers)
 Run several at once to save time.
 """
 import functools, http.server, pathlib, sys, threading
@@ -29,7 +29,7 @@ with sync_playwright() as pw:
     br = pw.chromium.launch(executable_path=str(have[-1]) if have else None)
     for name, w, h, scheme in [('mac', 1440, 800, 'light'), ('mac-dark', 1440, 800, 'dark'), ('ipad-land', 1133, 744, 'light'), ('ipad-port', 744, 1133, 'light'),
                                   ('phone', 375, 667, 'light'), ('phone-dark', 375, 667, 'dark'), ('phone-land', 667, 375, 'light'), ('phone-short', 375, 553, 'light')]:   # short: with Safari's bars
-        parts = [p for p in ('play', 'steps') if not sys.argv[1:] or name in sys.argv[1:] or f'{name}:{p}' in sys.argv[1:]]
+        parts = [p for p in ('play', 'steps', 'shoot') if not sys.argv[1:] or name in sys.argv[1:] or f'{name}:{p}' in sys.argv[1:]]
         if not parts: continue
         phone, low = name.startswith('phone'), h < 600
         # On a low phone a long explanation may scroll, but the button to go on is always in view
@@ -187,6 +187,61 @@ with sync_playwright() as pw:
             assert '9/10' in pg.inner_text('[data-step=like-two]'), 'the record must survive a reload'
             pg.click('#gearMenu > button'); pg.click('#theme [data-v=dark]')
             assert pg.evaluate("document.documentElement.dataset.theme") == 'dark'
+        if 'shoot' in parts:
+            # ---- shooting the answers ----
+            AIM = '''(right) => { const p = asked[document.querySelectorAll('#progress i.good, #progress i.miss').length], t = Dom.math(Dom.answerText(p, p.answer)).textContent;
+              return 1 + [...document.querySelectorAll('.ufo:not(:disabled) .math')].findIndex((c) => (c.textContent === t) === right); }'''
+            pg.click('#mode [data-v=shoot]'); shot('u-home'); assert fits() or pg.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            pg.click('#course [data-v=j2]'); pg.click('#speed [data-v=normal]'); pg.click('[data-step=like-two]'); pg.wait_for_timeout(2700)
+            assert fits() and pg.locator('.ufo').count() == 4 and not pg.is_visible('#choices'); shot('u-sky'); bar = pg.evaluate("document.getElementById('stage').getBoundingClientRect().top")
+            place = "[...document.querySelectorAll('.ufo')].map((u) => u.style.transform).join()"; at = pg.evaluate(place); pg.wait_for_timeout(200); assert at != pg.evaluate(place), 'they move'
+            was = pg.evaluate('notes'); pg.click('.ufo >> nth=%d' % (pg.evaluate(AIM, True) - 1), force=True)   # a moving target: no waiting for it to stand still
+            pg.wait_for_timeout(60); shot('u-shot'); pg.wait_for_timeout(200); shot('u-boom')
+            assert pg.locator('#progress i.good').count() == 1 and pg.evaluate('notes') - was == 13 and pg.evaluate('Effects.count()') > 0, 'one shot and a chord'
+            pg.wait_for_timeout(400); assert pg.locator('.ufo').count() == 4, 'the old ones are gone'
+            pg.keyboard.press(str(pg.evaluate(AIM, False))); pg.wait_for_timeout(260); assert pg.locator('.ufo.shield').count() == 1; shot('u-back')
+            pg.wait_for_selector('#panel .tease', timeout=1500); shot('u-wrong'); assert pg.evaluate(PANEL) and pg.evaluate('Effects.count()') == 0
+            assert low or pg.is_visible('.picked')
+            pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
+            pg.keyboard.press('Space'); at = pg.evaluate(place); assert '一時停止中' in pg.inner_text('#panel') and not pg.is_visible('.base-ask'); pg.wait_for_timeout(300); assert at == pg.evaluate(place), 'nothing moves while paused'
+            pg.click('#panel button'); pg.wait_for_selector('text=UFO が地面に着きました', timeout=20000); assert pg.locator('.picked').count() == 0; pg.keyboard.press('Enter')
+            for k in range(17):
+                pg.wait_for_timeout(270)
+                if k == 16: pg.wait_for_timeout(1200); assert pg.locator('.boss').count() == 1; shot('u-boss'); assert fits() and bar == pg.evaluate("document.getElementById('stage').getBoundingClientRect().top") and pg.evaluate("document.querySelector('#progress span').getBoundingClientRect().right < document.getElementById('score').getBoundingClientRect().left || innerWidth < 640"), 'a long score stays in the bar'
+                else: assert pg.locator('.boss').count() == 0
+                pg.keyboard.press(str(pg.evaluate(AIM, True))); pg.wait_for_timeout(60)
+                if k == 6: assert pg.locator('.laser').count() == 1; shot('u-laser')
+                pg.wait_for_timeout(110)
+            pg.wait_for_timeout(100); shot('u-bossboom')
+            pg.wait_for_selector('#result:not([hidden])', timeout=3000); assert '18 / 20' in pg.inner_text('#resultLine') and '17 コンボ' in pg.inner_text('#resultLine'), pg.inner_text('#resultLine')
+            pg.click('text=間違えた2問を直す'); pg.wait_for_timeout(300)
+            for _ in range(2): pg.wait_for_timeout(270); pg.evaluate('(i) => document.querySelectorAll(".ufo:not(:disabled)")[i - 1].click()', pg.evaluate("(() => { const q = document.querySelector('.base-ask').textContent, p = asked.find((x) => Dom.problem(x).textContent === q), t = Dom.math(p.answer).textContent; return 1 + [...document.querySelectorAll('.ufo:not(:disabled) .math')].findIndex((c) => c.textContent === t); })()")); pg.wait_for_timeout(170)
+            pg.wait_for_selector('text=直しが終わりました', timeout=3000); pg.click('text=段階の一覧')
+            assert '点' in pg.inner_text('[data-step=like-two]'); pg.click('#mode [data-v=fall]'); assert 'まだ記録なし' in pg.inner_text('[data-step=like-two]'), 'its own record'; pg.click('#mode [data-v=shoot]')
+            pg.wait_for_timeout(450); pg.reload(); assert pg.get_attribute('#mode [data-v=shoot]', 'aria-pressed') == 'true' and '点' in pg.inner_text('[data-step=like-two]')
+            # every step, alone and as the boss: the UFOs have room to come down, stay on the stage, never touch, and can be read
+            bad = pg.evaluate('''() => { const bad = {}, $ = (id) => document.getElementById(id), stage = $('stage'); $('home').hidden = true; $('fall').hidden = false; document.body.dataset.page = 'fall'; $('progress').hidden = $('score').hidden = $('pause').hidden = $('quit').hidden = false;
+              const none = () => {}, dots = (m, now, n) => $('progress').replaceChildren(...Array.from({ length: n }, () => Dom.el('i')), Dom.el('span', '', '20 / 20'));
+              let seed = 1;
+              for (const st of Drills.STEPS) for (const boss of [false, true]) for (const q of Drills.makeSet(st, 10, Drills.seeded(seed++)).slice(0, 7)) {
+                const p = { ...q, label: `${Drills.PHASES.find((ph) => ph.steps.includes(st)).title}: ${st.title}` };
+                // the boss comes for the last of a long set, so say that every one is the last
+                const list = boss ? Array(10).fill(p) : [p];
+                const g = Shoot.start({ list, speed: 'wait', weightOf: () => 1, onProgress: () => dots(0, 0, 20), onSlip: none, onMark: none, onEnd: none });
+                const m = g.field.plan(), box = stage.getBoundingClientRect(), us = [...stage.querySelectorAll('.ufo')], r = us.map((u) => u.getBoundingClientRect()), say = (what, n) => { const k = st.id + (boss ? ' boss ' : ' ') + what; if (!(k in bad) || n < bad[k][0]) bad[k] = [Math.round(n), q.text]; };
+                if (m.travel < (innerHeight < 600 ? 30 : 50)) say('travel', m.travel);
+                if (boss !== !!stage.querySelector('.boss')) say('boss', 0);
+                r.forEach((a, i) => { if (a.left < box.left || a.right > box.right) say('outside', a.left - box.left); r.forEach((b, j) => { if (j > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) say('touch', 0); }); });
+                us.forEach((u) => { const t = u.lastChild, size = parseFloat(getComputedStyle(t).fontSize); if (size < 14) say('small', size); if (t.getBoundingClientRect().width > u.clientWidth - 8) say('wide', 0); });
+                const ask = stage.querySelector('.base-ask'), size = parseFloat(getComputedStyle(ask.firstChild).fontSize); if (size < 17) say('question', size); if (ask.scrollWidth > ask.clientWidth) say('question wide', 0);
+                g.stop(); }
+              return bad; }''')
+            assert not bad, bad
+            pg.reload(); pg.click('#mode [data-v=shoot]'); pg.click('#speed [data-v=wait]')
+            for c, step in [('j1', 'eq-frac'), ('j2', 'sys-frac'), ('h1', 'expand-three'), ('h1', 'quad-formula')]:
+                pg.click(f'#course [data-v={c}]'); pg.click(f'[data-step={step}]'); pg.wait_for_timeout(2600); shot('u-' + step); assert fits(), step; pg.click('#quit')
+            assert not errors, errors
+            pg.click('#mode [data-v=fall]')
         if 'steps' in parts:
             # ---- every step: one right, one wrong (the longest explanation must fit) ----
             SOLVE_ANY = '''(right) => { const q = document.querySelector('.block.active:not(.hit)'), judge = q.dataset.judge, now = asked[document.querySelectorAll('#progress i.good, #progress i.miss').length];

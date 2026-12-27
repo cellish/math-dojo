@@ -1,4 +1,4 @@
-/* Small DOM helpers shared by the two ways of answering (app.js: writing, fall.js: falling). */
+/* Small DOM helpers shared by the two ways of answering (app.js: writing, round.js: one of four). */
 window.Dom = (function () {
   'use strict';
   // ---- math as DOM (no innerHTML: the answer is what the person typed) ----
