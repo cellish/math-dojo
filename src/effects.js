@@ -26,6 +26,16 @@ window.Effects = (function () {
         turn: Math.random() * 6, spin: (Math.random() - 0.5) * 14, age: 0, life: 0.9 + Math.random() * 0.7, color: COLORS[i % COLORS.length] });
     }
   }
+  // A round firework in one or two colours, high up on the page
+  function firework() {
+    if (calm.matches) return;
+    prepare();
+    const x = innerWidth * (0.12 + Math.random() * 0.76), y = innerHeight * (0.12 + Math.random() * 0.3), k = Math.floor(Math.random() * COLORS.length), size = Math.min(innerWidth, 900) * 0.75;
+    for (let i = 0; i < 64; i++) {
+      const a = i * Math.PI / 32, v = size * (i % 2 ? 1 : 0.6) * (0.92 + Math.random() * 0.16);
+      bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, w: 6, h: 6, turn: a, spin: 5, age: 0, life: 1.1 + Math.random() * 0.5, color: COLORS[(k + i % 2) % COLORS.length] });
+    }
+  }
   // Cherry petals drifting down from above the page
   function petals(n) {
     if (calm.matches) return;
@@ -283,7 +293,7 @@ window.Effects = (function () {
     bits.length = 0;   // the petals of the last set do not fall into the next one
     turn = 0; mistakes = 0;   // every set starts from the first chord and the mildest tease
     const c = draw(STARTS);
-    clearTimeout(shout); damp();
+    clearTimeout(shout); show.forEach(clearTimeout); show = []; damp();
     audio();   // before the voice: speech that starts first can keep the page's own sound from starting on an iPhone
     say(c.text);
     return c;
@@ -301,12 +311,21 @@ window.Effects = (function () {
           let low = 0;
           for (let i = 0; i < len && from + i < d.length; i++) { low += ((Math.random() * 2 - 1) - low) * 0.45; d[from + i] += low * vol * Math.exp(-i / decay) * 1.6; }
         }
-      }) };
+      }),
+      // a firework: a deep thump, then crackling
+      boom: make(1.6, (d) => {
+        let low = 0;
+        for (let i = 0; i < d.length; i++) { const t = i / rate; low += ((Math.random() * 2 - 1) - low) * 0.09; d[i] = low * 2.6 * Math.exp(-t * 7); }
+        for (let k = 0; k < 90; k++) { const from = Math.floor((0.25 + Math.random() * 1.2) * rate), vol = 0.05 + Math.random() * 0.16; for (let i = 0; i < 200 && from + i < d.length; i++) d[from + i] += (Math.random() * 2 - 1) * vol * Math.exp(-i / 40); }
+      }),
+      air: make(2, (d) => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }) };
   }
   // F, G and C, wide and in the same key as the chords before them
   const F = [-19, -7, -3, 0, 5], G = [-17, -5, -1, 2, 7], C = [-24, -12, -5, 0, 4, 7, 12];
-  // The fanfare with applause, only for a set without a miss: any other set ends in silence
-  function fanfare() {
+  const FINALE = 5.75, BOOMS = [0, 0.4, 0.8, 1.65, 2.1, 2.55, 3.1];   // seconds: the last chord of the big one, and the fireworks from there on
+  /* The fanfare with applause, only for a set without a miss: any other set ends in silence. grand (rank S): after the
+   * opening, the whole progression of the set once more for the full band under the voice, then a finale with fireworks. */
+  function fanfare(grand) {
     if (!audio()) return;
     if (!noises || noises.of !== ctx) makeNoises();
     damp();
@@ -326,9 +345,45 @@ window.Effects = (function () {
     for (const at of [0, 0.15, 0.3]) brass([-5, -1, 2], at, 0.15);                       // ta-ta-ta
     brass(C.slice(1, 6), 0.45, 0.42); drum(0.45, 0.4); noise('crash', 0.45, 0.3);         // taa
     brass(F, 0.85, 0.24); brass(G, 1.07, 0.26); drum(0.85, 0.25); drum(1.07, 0.3); drum(1.2, 0.3);
-    brass(C, 1.35, 2.6, 0.085); drum(1.35, 0.5); noise('crash', 1.35, 0.55); noise('claps', 1.4, 0.8);
-    bells([0, 4, 7, 12, 16, 19, 24], 1.4, 0.08, 0.1);
+    if (!grand) {
+      brass(C, 1.35, 2.6, 0.085); drum(1.35, 0.5); noise('crash', 1.35, 0.55); noise('claps', 1.4, 0.8);
+      bells([0, 4, 7, 12, 16, 19, 24], 1.4, 0.08, 0.1);
+      return;
+    }
+    // Noise through a moving filter: the crowd, and the rush up to the finale
+    const air = (at, dur, from, to, q) => {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = t0 + at;
+      s.buffer = noises.air; s.loop = true; f.type = 'bandpass'; f.Q.value = q;
+      f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+      s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + dur);
+      return g.gain;   // for the caller to shape
+    };
+    // The progression, softer than the rest because the voice speaks here: a chord every half second, the last one held back
+    CANON.forEach((notes, i) => {
+      const at = 1.35 + i * 0.5, last = i === CANON.length - 1, top = notes[3];
+      brass(notes.slice(1), at, last ? 0.9 : 0.52, 0.036);
+      voice(notes[0], at, 0.6, 0.12, 'triangle', out);
+      bells([top + 12], at, 0, 0.075);
+      bells([notes[1] + 12, notes[2] + 12, top + 12], at + 0.125, 0.125, 0.035);   // running notes between
+      drum(at, 0.2); if (!last) noise('crash', at + 0.25, 0.05);
+    });
+    noise('crash', 1.35, 0.35);
+    for (let i = 0; i < 14; i++) drum(4.87 + i * 0.062, 0.05 + i * 0.022);
+    const rush = air(4.85, 0.92, 350, 5000, 1.2); rush.setValueAtTime(0.0001, t0 + 4.85); rush.exponentialRampToValueAtTime(0.16, t0 + FINALE);
+    // The finale: a wide chord, ta-ta-ta, and the last one with everything
+    const T = FINALE, HIGH = [...C, 16];
+    brass(HIGH, T, 1.3, 0.075); drum(T, 0.5); noise('crash', T, 0.6);
+    bells([0, 4, 7, 12, 16, 19, 24, 28], T + 0.05, 0.07, 0.09);
+    for (const at of [1.2, 1.35, 1.5]) { brass(HIGH.slice(2), T + at, 0.14, 0.06); drum(T + at, 0.3); }
+    brass(HIGH, T + 1.65, 3, 0.085); drum(T + 1.65, 0.55); noise('crash', T + 1.65, 0.65);
+    bells([12, 16, 19, 24, 19, 24, 28, 31], T + 1.75, 0.09, 0.08);
+    for (const at of BOOMS) noise('boom', T + at, 0.6);
+    noise('claps', T + 0.1, 0.7); noise('claps', T + 1.7, 0.8);
+    for (const [from, to, vol] of [[700, 950, 0.16], [1500, 2000, 0.09]]) {   // "waah": two bands, as in an open vowel
+      const g = air(T, 4.6, from, to, 3); g.setValueAtTime(0.0001, t0 + T); g.linearRampToValueAtTime(vol, t0 + T + 0.5); g.setValueAtTime(vol, t0 + T + 2.4); g.exponentialRampToValueAtTime(0.0001, t0 + T + 4.6);
+    }
   }
+  let show = [];   // the timers of the fireworks
   let shout = 0;   // the timer of the voice, so that it does not come in after the next set has begun
   /* rankS: shout about the rank first. The letter is spelled out in kana, or some voices read it in English.
    * Returns the cheer it says after that, {text, from}, for the page to show (also when the sound is off). */
@@ -336,9 +391,12 @@ window.Effects = (function () {
     const cheer = draw(CHEERS);
     petals(110);
     clearTimeout(shout);
-    shout = setTimeout(() => say((rankS ? 'やったー! エスだ! エス、エス、エスー! ' : '') + cheer.text), 1650);   // over the last, long chord of the fanfare; style.css (.sss) follows it
+    shout = setTimeout(() => say((rankS ? 'やったー! エスだ! エス、エス、エスー! ' : '') + cheer.text), 1650);   // over the softer middle of the fanfare; style.css (.sss) follows it
     for (const k of [0.2, 0.5, 0.8]) burst(innerWidth * k, innerHeight * 0.45, 70, 950);
-    fanfare();
+    fanfare(rankS);
+    show.forEach(clearTimeout);
+    show = rankS ? BOOMS.map((at) => setTimeout(firework, (FINALE + at) * 1000)) : [];
+    if (rankS) show.push(setTimeout(() => petals(70), (FINALE + 1.65) * 1000));
     return cheer;
   }
   return { CHEERS, STARTS, TEASES, LATE, COMFORTS, COMFORTS_LATE, correct, shot, blast, wrong, perfect, begin, audio, output: () => bus, setSound(on) { soundOn = on; }, setKind(on) { kind = on; }, count: () => bits.length };

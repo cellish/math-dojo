@@ -132,7 +132,11 @@ with sync_playwright() as pw:
             assert loudest < 1, ('drums and chords together must not clip', loudest)
             pg.wait_for_selector('text=ランク S', timeout=3000)
             loud = max((pg.wait_for_timeout(150), pg.evaluate('loud()'))[1] for _ in range(12)); assert 0.4 < loud < 1, ('the big fanfare', loud)
-            pg.wait_for_timeout(2500); shot('f-perfect'); assert fits(), 'the cheer must fit'
+            pg.wait_for_timeout(2000); shot('f-perfect'); assert fits(), 'the cheer must fit'
+            pg.wait_for_timeout(2400); end, sparks = [], []   # past 6 s: the first petals are gone, so what flies now is fireworks
+            for i in range(12): pg.wait_for_timeout(150); end.append(pg.evaluate('loud()')); sparks.append(pg.evaluate('Effects.count()')); i in (0, 9) and shot(f'f-fireworks{i}')
+            assert max(sparks) >= 100, ('fireworks', sparks)
+            assert 0.5 < max(end) < 1, ('the finale is loud and does not clip', end)
             said = pg.evaluate('said')[quiet:]; assert len(said) == 2 and hello.startswith(said[0]) and said[1].startswith('やったー! エスだ!') and said[1].endswith(pg.evaluate("document.querySelector('.cheer-from').firstChild.data")) and 'やったー! Sだ! SSS!' in pg.inner_text('#cheer'), (said, hello, pg.inner_text('#cheer'))
             assert pg.evaluate("Effects.CHEERS.every((c, i, l) => { const a = Effects.begin(), b = Effects.begin(); return a !== b; })"), 'never the same cheer twice in a row'
             assert pg.evaluate('(Effects.begin(), [...Array(9)].map((_, i) => Effects.wrong(i % 3 === 2).level))') == [1, 1, 2, 2, 3, 3, 4, 4, 4], 'bolder with every second mistake'
